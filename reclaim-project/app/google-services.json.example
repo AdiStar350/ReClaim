@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "178379233331",
-    "project_id": "reclaim-5b4fd",
-    "storage_bucket": "reclaim-5b4fd.firebasestorage.app"
+    "project_number": "YOUR_PROJECT_NUMBER",
+    "project_id": "your-firebase-project-id",
+    "storage_bucket": "your-firebase-project-id.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:178379233331:android:4a036c403af96fb6fc2b46",
+        "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
         "android_client_info": {
           "package_name": "com.example.reclaim"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCxQ65Hgab79z_xFSL3om_a8Z-6YniG8bc"
+          "current_key": "YOUR_FIREBASE_API_KEY"
         }
       ],
       "services": {
