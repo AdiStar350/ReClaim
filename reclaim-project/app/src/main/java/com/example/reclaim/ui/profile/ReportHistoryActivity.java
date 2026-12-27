@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -91,7 +92,8 @@ public class ReportHistoryActivity extends AppCompatActivity {
                                 item.getTitle(),
                                 item.getImageUrl(),
                                 R.string.history_role_reported,
-                                statusForReport(item)));
+                                statusForReport(item),
+                                reasonForReport(item)));
                     }
                 }
                 onSectionLoaded();
@@ -153,11 +155,29 @@ public class ReportHistoryActivity extends AppCompatActivity {
                 combined.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /** Open reports are pending. Closed ones are approved. */
+    /** Status badge for a report. */
     private HistoryAdapter.Status statusForReport(Item item) {
         return "CLOSED".equalsIgnoreCase(item.getStatus())
-                ? HistoryAdapter.Status.APPROVED
-                : HistoryAdapter.Status.PENDING;
+                ? HistoryAdapter.Status.CLOSED
+                : HistoryAdapter.Status.OPEN;
+    }
+
+    /** Why a report was closed, or 0 if it is open or has no known reason. */
+    @StringRes
+    private int reasonForReport(Item item) {
+        if (!"CLOSED".equalsIgnoreCase(item.getStatus()) || item.getClosureReason() == null) {
+            return 0;
+        }
+        switch (item.getClosureReason()) {
+            case "owner found":
+                return R.string.closure_owner_found;
+            case "owner not found":
+                return R.string.closure_owner_not_found;
+            case "claim approved":
+                return R.string.closure_claim_approved;
+            default:
+                return 0;
+        }
     }
 
     /** Status badge for a claim. */

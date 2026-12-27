@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 
 import com.example.reclaim.R;
 import com.example.reclaim.data.AppStateEvents;
+import com.example.reclaim.network.TokenManager;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -30,6 +31,12 @@ public class ReclaimMessagingService extends FirebaseMessagingService {
         Map<String, String> data = message.getData();
         String type = data.get("type");
         Log.d(TAG, "Push received type=" + type + " keys=" + data.keySet());
+
+        // Signed out, but the old token was not retired yet (for example, offline).
+        if (TokenManager.getToken(this) == null) {
+            Log.d(TAG, "No one is signed in; ignoring push");
+            return;
+        }
 
         AppNotifications.createChannels(this);
 

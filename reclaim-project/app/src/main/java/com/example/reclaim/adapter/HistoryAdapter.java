@@ -32,6 +32,10 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
 
     /** Status of a history row, and how the badge looks. */
     public enum Status {
+        OPEN(R.string.status_open,
+                R.color.status_open_bg, R.color.status_open_text),
+        CLOSED(R.string.status_closed,
+                R.color.status_closed_bg, R.color.status_closed_text),
         PENDING(R.string.history_status_pending,
                 R.color.status_pending_bg, R.color.status_pending_text),
         APPROVED(R.string.history_status_approved,
@@ -57,21 +61,32 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
         @StringRes
         final int roleLabelRes;
         final Status status;
+        /** Why the report was closed, or 0 for none. */
+        @StringRes
+        final int reasonRes;
         final String claimId;
         final boolean showContact;
 
         public Entry(String title, String imageUrl,
-                     @StringRes int roleLabelRes, Status status) {
-            this(title, imageUrl, roleLabelRes, status, null, false);
+                     @StringRes int roleLabelRes, Status status,
+                     @StringRes int reasonRes) {
+            this(title, imageUrl, roleLabelRes, status, reasonRes, null, false);
         }
 
         public Entry(String title, String imageUrl,
                      @StringRes int roleLabelRes, Status status,
                      String claimId, boolean showContact) {
+            this(title, imageUrl, roleLabelRes, status, 0, claimId, showContact);
+        }
+
+        private Entry(String title, String imageUrl,
+                      @StringRes int roleLabelRes, Status status, @StringRes int reasonRes,
+                      String claimId, boolean showContact) {
             this.title = title;
             this.imageUrl = imageUrl;
             this.roleLabelRes = roleLabelRes;
             this.status = status;
+            this.reasonRes = reasonRes;
             this.claimId = claimId;
             this.showContact = showContact;
         }
@@ -129,6 +144,13 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
             binding.textHistoryTitle.setText(
                     !TextUtils.isEmpty(entry.title) ? entry.title
                             : context.getString(R.string.placeholder_untitled_report));
+
+            if (entry.reasonRes != 0) {
+                binding.textHistoryReason.setText(entry.reasonRes);
+                binding.textHistoryReason.setVisibility(View.VISIBLE);
+            } else {
+                binding.textHistoryReason.setVisibility(View.GONE);
+            }
 
             Glide.with(context)
                     .load(!TextUtils.isEmpty(entry.imageUrl) ? entry.imageUrl : null)

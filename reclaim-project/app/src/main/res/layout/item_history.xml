@@ -61,6 +61,17 @@
                 android:textColor="@color/brand_dark"
                 tools:text="Black Leather Wallet" />
 
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/text_history_reason"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="@color/text_secondary"
+                android:visibility="gone"
+                tools:text="Owner found"
+                tools:visibility="visible" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_history_contact"
                 style="@style/Widget.Material3.Button.TextButton"

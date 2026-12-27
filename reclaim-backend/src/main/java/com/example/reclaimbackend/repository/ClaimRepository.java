@@ -20,6 +20,9 @@ public interface ClaimRepository extends MongoRepository<Claim, String> {
      */
     List<Claim> findByItemId(String itemId);
 
+    /** Removes every claim on one item. */
+    void deleteByItemId(String itemId);
+
     /**
      * Claims made by one user.
      *

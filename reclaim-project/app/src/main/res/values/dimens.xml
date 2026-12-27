@@ -40,13 +40,11 @@
     <dimen name="space_64">64dp</dimen>
     <dimen name="space_70">70dp</dimen>
     <dimen name="space_72">72dp</dimen>
-    <dimen name="space_80">80dp</dimen>
     <dimen name="space_82">82dp</dimen>
     <dimen name="space_92">92dp</dimen>
     <dimen name="space_96">96dp</dimen>
     <dimen name="space_100">100dp</dimen>
     <dimen name="space_104">104dp</dimen>
-    <dimen name="space_108">108dp</dimen>
     <dimen name="space_112">112dp</dimen>
     <dimen name="space_150">150dp</dimen>
     <dimen name="space_160">160dp</dimen>
@@ -65,17 +63,13 @@
     <dimen name="text_size_20">20sp</dimen>
 
     <!-- Named sizes used by layouts -->
-    <dimen name="stroke_hairline">@dimen/space_0_5</dimen>
     <dimen name="screen_padding_horizontal">@dimen/space_20</dimen>
     <dimen name="screen_padding_top">@dimen/space_24</dimen>
     <dimen name="screen_padding_bottom">@dimen/space_24</dimen>
-    <dimen name="dashboard_header_radius">@dimen/space_24</dimen>
     <dimen name="card_radius">@dimen/space_20</dimen>
     <dimen name="item_card_radius">@dimen/space_18</dimen>
     <dimen name="bottom_nav_height">@dimen/space_70</dimen>
     <dimen name="auth_hero_height">@dimen/space_220</dimen>
     <dimen name="button_height">@dimen/space_52</dimen>
-    <dimen name="section_spacing">@dimen/space_24</dimen>
     <dimen name="chip_corner">@dimen/space_10</dimen>
-    <dimen name="icon_size">@dimen/space_24</dimen>
 </resources>

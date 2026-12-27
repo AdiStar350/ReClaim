@@ -57,9 +57,9 @@ public final class RetrofitClient {
      */
     public static synchronized Retrofit getInstance() {
         if (retrofit == null) {
-            // Logs request and response bodies
+            // Logs method, url, and status only. Bodies and headers hold passwords and tokens.
             HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor();
-            loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
+            loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BASIC);
 
             OkHttpClient client = new OkHttpClient.Builder()
                     .addInterceptor(RetrofitClient::interceptBackendAvailability)

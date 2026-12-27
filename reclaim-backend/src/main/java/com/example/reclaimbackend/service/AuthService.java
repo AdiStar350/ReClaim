@@ -15,6 +15,7 @@ import com.example.reclaimbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -98,19 +99,20 @@ public class AuthService {
      * @throws ResponseStatusException 409 if the email already has an account
      */
     public void startRegistration(SendOtpRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = Emails.normalize(request.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             log.warn("OTP request failed: email already exists — {}", request.getEmail());
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Email is already registered");
         }
 
         // Drop any leftover pending record for this email.
-        pendingRegistrationRepository.deleteByEmail(request.getEmail());
+        pendingRegistrationRepository.deleteByEmail(email);
 
         String code = generateOtp();
         Instant now = Instant.now();
         PendingRegistration pending = PendingRegistration.builder()
-                .email(request.getEmail())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .name(request.getName())
                 .phoneNumber(request.getPhoneNumber())
@@ -133,7 +135,8 @@ public class AuthService {
      * @throws ResponseStatusException 400 if there is no pending signup
      */
     public void resendOtp(String email) {
-        PendingRegistration pending = pendingRegistrationRepository.findByEmail(email)
+        PendingRegistration pending = pendingRegistrationRepository
+                .findByEmail(Emails.normalize(email))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "No pending registration for this email"));
@@ -158,19 +161,18 @@ public class AuthService {
      */
     public LoginResponse verifyRegistration(VerifyOtpRequest request) {
         PendingRegistration pending = pendingRegistrationRepository
-                .findByEmail(request.getEmail())
+                .findByEmail(Emails.normalize(request.getEmail()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "No pending registration for this email"));
 
+        // Keep the record when the code is expired or locked, so Resend can renew it.
         if (pending.getExpiresAt() == null || pending.getExpiresAt().isBefore(Instant.now())) {
-            pendingRegistrationRepository.delete(pending);
             throw new ResponseStatusException(
                     HttpStatus.GONE, "Verification code expired. Please request a new one.");
         }
 
         if (pending.getAttempts() >= otpMaxAttempts) {
-            pendingRegistrationRepository.delete(pending);
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Too many incorrect attempts. Please request a new code.");
@@ -184,7 +186,7 @@ public class AuthService {
         }
 
         // Stop if someone else registered this email first.
-        if (userRepository.existsByEmail(pending.getEmail())) {
+        if (userRepository.existsByEmailIgnoreCase(pending.getEmail())) {
             pendingRegistrationRepository.delete(pending);
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Email is already registered");
@@ -198,7 +200,15 @@ public class AuthService {
                 .profilePictureUrl(pending.getProfilePictureUrl())
                 .build();
 
-        User savedUser = userRepository.save(user);
+        User savedUser;
+        try {
+            savedUser = userRepository.save(user);
+        } catch (DuplicateKeyException e) {
+            // Another signup for this email finished between the check and the save.
+            pendingRegistrationRepository.delete(pending);
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered");
+        }
         pendingRegistrationRepository.delete(pending);
 
         String token = jwtUtil.generateToken(savedUser.getId(), savedUser.getEmail());
@@ -223,12 +233,12 @@ public class AuthService {
                     HttpStatus.NOT_FOUND, "No account found with this email");
         }
 
-        passwordResetTokenRepository.deleteByEmail(email);
+        passwordResetTokenRepository.deleteByEmail(Emails.normalize(email));
 
         String code = generateOtp();
         Instant now = Instant.now();
         PasswordResetToken token = PasswordResetToken.builder()
-                .email(email)
+                .email(Emails.normalize(email))
                 .otpHash(passwordEncoder.encode(code))
                 .attempts(0)
                 .verified(false)
@@ -251,7 +261,7 @@ public class AuthService {
      */
     public String verifyPasswordResetOtp(VerifyOtpRequest request) {
         PasswordResetToken token = passwordResetTokenRepository
-                .findByEmail(request.getEmail())
+                .findByEmail(Emails.normalize(request.getEmail()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "No password reset request for this email"));
@@ -296,7 +306,7 @@ public class AuthService {
      */
     public void resetPassword(ResetPasswordRequest request) {
         PasswordResetToken token = passwordResetTokenRepository
-                .findByEmail(request.getEmail())
+                .findByEmail(Emails.normalize(request.getEmail()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Invalid or expired reset request"));

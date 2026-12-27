@@ -17,6 +17,7 @@ import com.bumptech.glide.Glide;
 import com.example.reclaim.R;
 import com.example.reclaim.util.ConnectionToasts;
 import com.example.reclaim.data.AppDataRefresh;
+import com.example.reclaim.data.AppStateEvents;
 import com.example.reclaim.databinding.FragmentProfileSettingsBinding;
 import com.example.reclaim.model.User;
 import com.example.reclaim.network.DeleteAccountRequest;
@@ -24,6 +25,7 @@ import com.example.reclaim.network.ForgotPasswordRequest;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
+import com.example.reclaim.notifications.FcmTokenRegistrar;
 import com.example.reclaim.ui.auth.LoginActivity;
 import com.example.reclaim.ui.auth.VerifyOtpActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -210,6 +212,8 @@ public class ProfileSettingsFragment extends Fragment {
     }
 
     private void logout() {
+        FcmTokenRegistrar.unregister();
+        AppStateEvents.clearAllInteracted();
         TokenManager.clearToken(requireContext());
         Intent intent = new Intent(requireContext(), LoginActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

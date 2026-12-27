@@ -7,6 +7,7 @@ import com.example.reclaimbackend.repository.ClaimRepository;
 import com.example.reclaimbackend.repository.ItemRepository;
 import com.example.reclaimbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,12 +41,14 @@ public class UserService {
                         HttpStatus.NOT_FOUND, "User not found"));
 
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
-            if (!request.getEmail().equalsIgnoreCase(user.getEmail())
-                    && userRepository.existsByEmail(request.getEmail())) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "Email is already registered");
+            String email = Emails.normalize(request.getEmail());
+            if (!email.equalsIgnoreCase(user.getEmail())) {
+                if (userRepository.existsByEmailIgnoreCase(email)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT, "Email is already registered");
+                }
+                user.setEmail(email);
             }
-            user.setEmail(request.getEmail().trim());
         }
 
         if (request.getName() != null && !request.getName().isBlank()) {
@@ -61,12 +64,17 @@ public class UserService {
             String newUrl = url.isEmpty() ? null : url;
             String previousUrl = user.getProfilePictureUrl();
             if (!Objects.equals(blankToNull(previousUrl), newUrl)) {
-                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl);
+                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl, userId);
             }
             user.setProfilePictureUrl(newUrl);
         }
 
-        return toResponse(userRepository.save(user));
+        try {
+            return toResponse(userRepository.save(user));
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered");
+        }
     }
 
     public User getUserEntity(String userId) {
@@ -77,9 +85,16 @@ public class UserService {
 
     /**
      * Saves the device token used to send this user notifications.
+     * A device belongs to one user at a time, so anyone else loses this token.
      */
     public void updateFcmToken(String userId, String fcmToken) {
         User user = getUserEntity(userId);
+        for (User other : userRepository.findAllByFcmToken(fcmToken)) {
+            if (!userId.equals(other.getId())) {
+                other.setFcmToken(null);
+                userRepository.save(other);
+            }
+        }
         user.setFcmToken(fcmToken);
         userRepository.save(user);
     }

@@ -30,7 +30,7 @@ public class Claim {
     /** Who made the claim. */
     private String claimantId;
 
-    /** Answer to the reporter's hidden question. */
+    /** Answer to the reporter's question. Only the claimant and reporter see it. */
     private String validationAnswer;
 
     /** "Pending", "Approved", or "Rejected". */

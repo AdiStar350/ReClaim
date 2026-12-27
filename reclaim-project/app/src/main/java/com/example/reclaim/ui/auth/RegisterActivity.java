@@ -1,6 +1,8 @@
 package com.example.reclaim.ui.auth;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -11,7 +13,10 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 
 import com.bumptech.glide.Glide;
@@ -22,7 +27,9 @@ import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.SendOtpRequest;
 import com.example.reclaim.storage.ImageUploadService;
 import com.example.reclaim.util.ConnectionToasts;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -55,14 +62,38 @@ public class RegisterActivity extends AppCompatActivity {
     /** True while the photo is uploading. */
     private boolean uploadingImage;
 
+    /** Where the camera saves the next photo. */
+    @Nullable
+    private Uri cameraImageUri;
+
+    /**
+     * Opens the camera. {@code true} if a photo was saved to {@link #cameraImageUri}.
+     */
+    private final ActivityResultLauncher<Uri> cameraLauncher =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+                if (success && cameraImageUri != null) {
+                    usePhoto(cameraImageUri);
+                }
+            });
+
+    /**
+     * Asks for camera permission. If allowed, opens the camera.
+     */
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    launchCamera();
+                } else {
+                    Toast.makeText(this,
+                            R.string.msg_camera_permission_required, Toast.LENGTH_SHORT).show();
+                }
+            });
+
+    /** Opens the gallery. Returns the photo the user picked. */
     private final ActivityResultLauncher<String> galleryLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) {
-                    selectedImageUri = uri;
-                    uploadedProfileUrl = null;
-                    pendingImageId = UUID.randomUUID().toString();
-                    showAvatar(uri);
-                    uploadProfileImage(uri, pendingImageId);
+                    usePhoto(uri);
                 }
             });
 
@@ -84,9 +115,67 @@ public class RegisterActivity extends AppCompatActivity {
         binding.btnRegister.setOnClickListener(v -> attemptRegistration());
         binding.btnGoLogin.setOnClickListener(v -> finish());
 
-        android.view.View.OnClickListener pickPhoto = v -> galleryLauncher.launch("image/*");
+        android.view.View.OnClickListener pickPhoto = v -> showImageChooserDialog();
         binding.cardAvatar.setOnClickListener(pickPhoto);
         binding.btnAddPhoto.setOnClickListener(pickPhoto);
+    }
+
+    /**
+     * Asks whether to take a photo or pick one.
+     */
+    private void showImageChooserDialog() {
+        String[] options = {
+                getString(R.string.btn_take_photo),
+                getString(R.string.btn_choose_photo)
+        };
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_choose_image_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        requestCameraPermissionAndLaunch();
+                    } else {
+                        galleryLauncher.launch("image/*");
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * Opens the camera if allowed, or asks first.
+     */
+    private void requestCameraPermissionAndLaunch() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            launchCamera();
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    /**
+     * Makes a temp file and opens the camera.
+     */
+    private void launchCamera() {
+        File imageDir = new File(getCacheDir(), "images");
+        if (!imageDir.exists()) {
+            imageDir.mkdirs();
+        }
+        File imageFile = new File(imageDir, "profile_" + System.currentTimeMillis() + ".jpg");
+        cameraImageUri = FileProvider.getUriForFile(
+                this, getPackageName() + ".fileprovider", imageFile);
+        cameraLauncher.launch(cameraImageUri);
+    }
+
+    /**
+     * Shows the new photo and starts uploading it.
+     */
+    private void usePhoto(@NonNull Uri uri) {
+        selectedImageUri = uri;
+        uploadedProfileUrl = null;
+        pendingImageId = UUID.randomUUID().toString();
+        showAvatar(uri);
+        uploadProfileImage(uri, pendingImageId);
     }
 
     /**

@@ -35,6 +35,15 @@ public final class FcmTokenRegistrar {
                 .addOnFailureListener(e -> Log.w(TAG, "Could not fetch FCM token", e));
     }
 
+    /**
+     * Call on sign-out. Retires this device's push token so the old user's
+     * notifications stop. The next login gets a new token.
+     */
+    public static void unregister() {
+        FirebaseMessaging.getInstance().deleteToken()
+                .addOnFailureListener(e -> Log.w(TAG, "Could not delete FCM token", e));
+    }
+
     public static void sendToken(@NonNull Context context, @NonNull String token) {
         String authHeader = TokenManager.getAuthHeader(context);
         if (authHeader == null) {

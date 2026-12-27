@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
-import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
@@ -31,13 +30,11 @@ public class Item {
 
     private String description;
 
-    @Indexed
     private String category;
 
     private String location;
 
     /** "OPEN" or "CLOSED". */
-    @Indexed
     private String status;
 
     /**
@@ -46,20 +43,18 @@ public class Item {
     private String closureReason;
 
     /** "Lost" or "Found". */
-    @Indexed
     private String type;
 
     /** Photo URL. */
     private String imageUrl;
 
-    /** Hidden question set by the reporter. */
+    /** Question set by the reporter. Claimants see it; only their answers are private. */
     private String verificationQuestion;
 
     private Double latitude;
 
     private Double longitude;
 
-    @Indexed
     private Instant reportedAt;
 
     /** Who reported this item. */
@@ -69,7 +64,6 @@ public class Item {
      * If set, this found report is only for the owner of that lost report.
      * It stays off public search and map lists.
      */
-    @Indexed
     private String targetLostReportId;
 
     /** Reporter's name. Filled on read, not saved. */
@@ -81,7 +75,7 @@ public class Item {
     private String ownerProfilePictureUrl;
 
     /**
-     * True if this viewer already claimed a found report
+     * True if this viewer has a pending claim on this found report
      * or filed a found report for this lost item.
      * Filled on read, not saved.
      */

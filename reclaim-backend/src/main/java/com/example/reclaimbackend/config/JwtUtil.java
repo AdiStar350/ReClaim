@@ -62,16 +62,6 @@ public class JwtUtil {
     }
 
     /**
-     * Reads the email from a token.
-     *
-     * @param token the token
-     * @return the email
-     */
-    public String getEmailFromToken(String token) {
-        return parseClaims(token).get("email", String.class);
-    }
-
-    /**
      * Checks the signature and that the token has not expired.
      *
      * @param token the token

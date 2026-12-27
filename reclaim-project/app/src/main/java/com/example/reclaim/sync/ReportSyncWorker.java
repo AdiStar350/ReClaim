@@ -105,8 +105,10 @@ public class ReportSyncWorker extends Worker {
         }
 
         int code = response.code();
-        if (code >= 400 && code < 500 && code != 401 && code != 408 && code != 429) {
-            // Rejected for good (bad fields, etc.). Drop it
+        if (code >= 400 && code < 500 && code != 401 && code != 403
+                && code != 408 && code != 429) {
+            // Rejected for good (bad fields, etc.). Sign-in problems (401/403)
+            // are not the report's fault, so those stay queued. Drop it
             // so the queue does not retry forever.
             Log.w(TAG, "Backend rejected pending report id=" + entity.id
                     + " http=" + code + "; removing from queue");

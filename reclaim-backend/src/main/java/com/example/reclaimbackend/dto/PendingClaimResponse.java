@@ -25,7 +25,7 @@ public class PendingClaimResponse {
     private String validationAnswer;
     private String status;
 
-    /** The owner's hidden question for this item. */
+    /** The owner's question for this item. */
     private String verificationQuestion;
 
 }

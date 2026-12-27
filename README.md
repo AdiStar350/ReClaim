@@ -27,9 +27,9 @@ Losing personal items is a common problem, and owners frequently fail to recover
 ## 2. Background & Objectives
 * **Target Audience:** Private individuals looking to report or find lost items, as well as public institutions/entities (schools, colleges, malls, public transit) wanting to manage found property efficiently.
 * **Core Value Proposition:**
-  * **Streamlined Discovery:** Fast search and filtering by category, report type (Lost/Found), keyword, location, and date range—available in both **List View** and interactive **Map View**—eliminating messy, unorganized social media posts.
+  * **Streamlined Discovery:** Fast search and filtering by category, report type (Lost/Found), keyword, and location—available in both **List View** and interactive **Map View**, with date (newest/oldest), name, and distance sorting in the list—eliminating messy, unorganized social media posts.
   * **Structured Workflows:** Every item and ownership claim features clear tracking statuses (`OPEN`/`CLOSED` for items with explicit closure reasons such as `owner found`, `owner not found`, `claim approved`, or `claim declined`; `PENDING`/`APPROVED`/`REJECTED` for claims with claimant decision acknowledgment). Finders can also submit **Private Targeted Found Reports** linked directly to an open lost report.
-  * **Fraud Prevention & Permission Separation:** Only item posters can approve or reject ownership claims, preventing unauthorized access or false claims. For found items, contact details remain hidden until a claim is approved; for lost items, finders can view the reporter's contact details directly or file a targeted found report.
+  * **Fraud Prevention & Permission Separation:** Only item posters can approve or reject ownership claims, preventing unauthorized access or false claims. For found items, contact details remain hidden until a claim is approved, and then stay available to the claimant in **Report History**; for lost items, finders send the reporter a private targeted found report.
   * **Reliable Tracking & Offline Resilience:** Complete cloud database logging of items, claims, and core operations for accountability and data recovery, paired with an **offline report queue** on Android so users (including guests) can draft and queue reports even without an active connection.
 
 ---
@@ -62,10 +62,10 @@ ReClaim utilizes an **n-tier Client-Server Architecture** deployed on the cloud 
 ---
 
 ## 5. System Modules
-* **User Management & Authentication Module:** Handles two-step user registration with **6-digit Email OTP verification** (`PendingRegistration`), secure login, **Forgot/Reset Password via Email OTP** (`PasswordResetToken`), JWT session management, profile management (updating personal details, profile picture, and password), FCM device token registration, and verified account deletion.
+* **User Management & Authentication Module:** Handles two-step user registration with **6-digit Email OTP verification** (`PendingRegistration`), secure login, **Forgot/Reset Password via Email OTP** (`PasswordResetToken`), JWT session management, profile management (updating personal details and profile picture, and changing the password from the settings screen, confirmed with an emailed code), FCM device token registration, and verified account deletion.
 * **Items Management Module:** Manages the logic for publishing Lost and Found items, attaching photos and map coordinates (with Google Places autocomplete), submitting **Private Targeted Found Reports** aimed at specific open lost items, editing reports, closing reports with structured closure reasons, and executing multi-parameter searches across List and Map views.
 * **Claims Module:** Oversees ownership requests on found items, verification question/answer validation, in-app claim review (`PendingClaimsSheet`), status transitions (`PENDING`/`APPROVED`/`REJECTED`), automatic closure of the item and competing pending claims upon approval, claimant decision acknowledgment, and mutual contact info unlocking once approved.
-* **Storage Module:** Handles client-side image compression and uploads directly to Firebase Storage (`items/{userId}/...` and `profiles/{userId}/...`), stores image URLs inside MongoDB, and automatically deletes replaced images from Firebase Storage via the backend `FirebaseStorageService`.
+* **Storage Module:** Handles client-side image compression and uploads directly to Firebase Storage (`items/{firebaseUid}/...` and `profiles/{firebaseUid}/...`), stores image URLs inside MongoDB, and automatically deletes replaced images from Firebase Storage via the backend `FirebaseStorageService`.
 * **Notifications & Messaging Module:** Sends asynchronous **Firebase Cloud Messaging (FCM)** push notifications and surfaces in-app dialogs/banners for four real-time events:
   * `ITEM_MATCH`: Notifies users when a newly posted Lost or Found report potentially matches one of their open reports.
   * `TARGETED_FOUND`: Notifies a lost-item owner when someone files a private found report specifically for their item.
@@ -96,23 +96,23 @@ ReClaim utilizes an **n-tier Client-Server Architecture** deployed on the cloud 
 ---
 
 ## 7. Algorithmic Features & Analytics
-* **Multi-Dimensional Querying & Indexing:** Combines case-insensitive regex text search across title, description, and location with strict categorical, report-type, temporal (`from`/`to` timestamps), and spatial filters. MongoDB B-Tree compound indexes (`MongoIndexConfig`) on `(category, status, type, reportedAt)`, `(latitude, longitude)`, and `(targetLostReportId, status)` back these queries to ensure minimal search latency without full collection scans.
+* **Multi-Dimensional Querying & Indexing:** Combines case-insensitive regex text search across title, description, and location with strict categorical, report-type, temporal (`from`/`to` timestamps), and spatial filters. MongoDB B-Tree compound indexes (`MongoIndexConfig`) on `(category, status, type, reportedAt)` and `(targetLostReportId, status)`, plus unique indexes on emails (ignoring case) and on pending claims per user and item, back these queries to ensure minimal search latency without full collection scans.
 * **Automated Lost & Found Matching (`ItemMatchHelper` & `ItemService`):**
-  * Pairs a user's open `Lost` items with open `Found` items in the same category that were reported on or after the lost item's timestamp (`foundAt >= lostAt`).
+  * Pairs a user's open `Lost` items with open `Found` items in the same category that were reported on the same day as the lost item or later.
   * Ranks candidate matches using a **Title Keyword Overlap Score** (counting shared words longer than 2 characters) and surfaces the top matches on the Home screen and via real-time `ITEM_MATCH` push notifications when new matching items are posted.
 * **Geospatial Proximity Sorting (Haversine Formula):** Computes great-circle distance in kilometers between the user's location and item coordinates to power the "Nearby" feed on the Home dashboard and sort search results by proximity.
 * **Statistical Insights & Analytics:**
-  * *Success Rate & Closure Tracking:* Tracks `OPEN` vs. `CLOSED` item statuses along with explicit closure reasons (`owner found`, `owner not found`, `claim approved`, `claim declined`) in `ReportHistoryActivity` to measure platform utility.
+  * *Success Rate & Closure Tracking:* Tracks `OPEN` vs. `CLOSED` item statuses along with explicit closure reasons (`owner found`, `owner not found`, `claim approved`) in `ReportHistoryActivity` to measure platform utility.
   * *Hotspot Identification:* Uses geographic coordinates and Google Maps / Places / Geocoding APIs to visualize reported items on an interactive map and pinpoint high-loss public locations.
 
 ---
 
 ## 8. Security & Privacy
-* **Client-Side Security:** Sensitive information (such as raw passwords) is restricted to transient RAM variables and immediately wiped after submission. JWT tokens are securely managed locally via `TokenManager`.
+* **Client-Side Security:** Sensitive information (such as raw passwords) is only held in memory while a form is open and is never saved on the device. JWT tokens are securely managed locally via `TokenManager`.
 * **Network Security:** All production and tunnel traffic between the Android application, Spring Boot server, MongoDB Atlas, and Firebase uses encrypted **HTTPS/TLS** connections.
 * **Server-Side Authorization (Spring Security):** Enforces stateless JWT authentication (`JwtAuthenticationFilter`) and strict ownership rules, ensuring users can only edit, close, delete, or review claims on items they own.
 * **Database Protection & OTP Verification:** Passwords are never stored in plain text; they undergo one-way **BCrypt hashing** (`BCryptPasswordEncoder`). Account registration and password resets require a time-limited **6-digit Email OTP** with configurable expiration (`otp.expiry.minutes`, default 10 minutes) and brute-force attempt limits (`otp.max.attempts`, default 5 tries). MongoDB Atlas is restricted via credentials and network IP whitelisting.
-* **Firebase Storage Security Rules (`storage.rules`):** Enforces path isolation (`items/{userId}/{fileName}` and `profiles/{userId}/{fileName}`), restricts uploads to files under **5 MB**, and blocks client-side deletions (deletions are performed exclusively by the backend via the Firebase Admin SDK).
+* **Firebase Storage Security Rules (`storage.rules`):** Enforces path isolation (`items/{firebaseUid}/{fileName}` and `profiles/{firebaseUid}/{fileName}`; each device can only add files to its own folder and never overwrite), restricts uploads to files under **5 MB**, and blocks client-side deletions (deletions are performed exclusively by the backend via the Firebase Admin SDK).
 * **Anti-Fraud & Privacy Mechanism:**
   * Finder contact details on Found reports are hidden during general browsing. Claimants must answer a verification question defined by the finder, and claims require explicit manual approval by the item poster before mutual contact details are unlocked.
   * **Private Targeted Found Reports** are hidden from public feeds and search results; only the finder who submitted the report and the owner of the target lost report are authorized to view them.
@@ -142,30 +142,29 @@ ReClaim utilizes an **n-tier Client-Server Architecture** deployed on the cloud 
 | `GET` | `/api/items/targeted-for-me` | Get open private targeted found reports aimed at the caller's lost items |
 | `GET` | `/api/items/{id}` | Get details for a specific item (if visible to the caller) |
 | `GET` | `/api/items/{id}/matches` | Find open Found items that match a specific Lost item owned by the caller |
-| `GET` | `/api/items/{id}/contact` | Get the reporter's contact info for a Lost item report |
 | `POST` | `/api/items` | Create a new Lost, Found, or Targeted Found item report |
 | `PUT` | `/api/items/{id}` | Update an existing item report (owner only) |
-| `PUT` | `/api/items/{id}/close` | Close a report with a closure reason (`owner found` / `owner not found`) |
+| `PUT` | `/api/items/{id}/close` | Close a report with a closure reason (`owner found` / `owner not found`); waiting claims are declined |
 | `DELETE` | `/api/items/{id}` | Delete an item report (owner only) |
 
 ### Claims (`/api/claims` — Authenticated)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/claims` | Submit an ownership claim with a validation answer |
+| `POST` | `/api/claims` | Submit an ownership claim on a Found item with a validation answer (one pending claim per user per item) |
 | `PUT` | `/api/claims/{claimId}/review` | Approve or reject a claim (`APPROVED` / `REJECTED`, item owner only) |
 | `PUT` | `/api/claims/{claimId}/acknowledge` | Mark a reviewed claim decision as seen by the claimant |
 | `GET` | `/api/claims/my-claims` | List all claims submitted by the signed-in user |
 | `GET` | `/api/claims/pending-on-my-items` | List pending claims awaiting review on items owned by the signed-in user |
-| `GET` | `/api/claims/item/{itemId}` | List all claims associated with a specific item |
-| `GET` | `/api/claims/{claimId}` | Get a single claim by ID |
+| `GET` | `/api/claims/item/{itemId}` | List all claims on a specific item (item owner only) |
+| `GET` | `/api/claims/{claimId}` | Get a single claim by ID (claimant or item owner only) |
 | `GET` | `/api/claims/{claimId}/contact` | Get the other party's contact details for an approved claim |
 
 ### User Profile (`/api/users` — Authenticated)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/users/me` | Get the current signed-in user's profile |
-| `PUT` | `/api/users/me` | Update profile details, profile picture URL, or password |
-| `PUT` | `/api/users/me/fcm-token` | Register or refresh the device's FCM push notification token |
+| `PUT` | `/api/users/me` | Update profile details or profile picture URL |
+| `PUT` | `/api/users/me/fcm-token` | Register or refresh the device's FCM push notification token (removes it from any other account) |
 | `DELETE` | `/api/users/me` | Permanently delete the signed-in user's account and associated data |
 
 ---
@@ -184,14 +183,13 @@ ReClaim/
 │   ├── run.sh                   # Helper script to load ../.env and start the backend
 │   ├── tunnel.sh                # Helper script to expose local port 8080 via a static ngrok domain
 │   └── src/
-│       ├── main/java/com/example/reclaimbackend/
-│       │   ├── config/          # Security, JWT filter, MongoDB, indexes, transactions, Firebase Admin
-│       │   ├── controller/      # REST controllers (Auth, Item, Claim, User)
-│       │   ├── dto/             # Request and response Data Transfer Objects
-│       │   ├── model/           # MongoDB document models (User, Item, Claim, OTP/Reset tokens, ClosureReasons)
-│       │   ├── repository/      # Spring Data MongoDB repositories
-│       │   └── service/         # Business logic, email OTPs, FCM push notifications, Firebase Storage cleanup
-│       └── test/                # Backend unit and security integration tests
+│       └── main/java/com/example/reclaimbackend/
+│           ├── config/          # Security, JWT filter, MongoDB, indexes, transactions, Firebase Admin
+│           ├── controller/      # REST controllers (Auth, Item, Claim, User)
+│           ├── dto/             # Request and response Data Transfer Objects
+│           ├── model/           # MongoDB document models (User, Item, Claim, OTP/Reset tokens, ClosureReasons)
+│           ├── repository/      # Spring Data MongoDB repositories
+│           └── service/         # Business logic, email OTPs, FCM push notifications, Firebase Storage cleanup
 └── reclaim-project/             # Native Android client application
     ├── local.properties.example # Template for Android SDK path & optional Maps API key fallback
     ├── secrets.properties.example # Template for GOOGLE_MAPS_API_KEY

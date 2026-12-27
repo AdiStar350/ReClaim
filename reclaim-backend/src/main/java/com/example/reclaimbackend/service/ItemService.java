@@ -1,6 +1,5 @@
 package com.example.reclaimbackend.service;
 
-import com.example.reclaimbackend.dto.ContactResponse;
 import com.example.reclaimbackend.model.Item;
 import com.example.reclaimbackend.model.User;
 import com.example.reclaimbackend.repository.ClaimRepository;
@@ -68,16 +67,6 @@ public class ItemService {
     }
 
     /**
-     * Finds one item by id.
-     *
-     * @param id the item
-     * @return the item, or empty
-     */
-    public Optional<Item> getItemById(String id) {
-        return itemRepository.findById(id).map(this::enrichWithOwner);
-    }
-
-    /**
      * Private found reports aimed at this user's open lost reports.
      */
     public List<Item> getTargetedFoundReportsForLostOwner(String lostOwnerId) {
@@ -96,33 +85,6 @@ public class ItemService {
         targeted.sort(Comparator.comparing(Item::getReportedAt,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return enrichWithOwners(targeted);
-    }
-
-    /**
-     * Contact for a lost report so a finder can reach the reporter.
-     * Found reports still use the claim flow.
-     */
-    public ContactResponse getLostItemOwnerContact(String itemId) {
-        Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Item not found"));
-        if (!"LOST".equalsIgnoreCase(item.getType())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Contact details are only available for lost-item reports");
-        }
-        if (item.getOwnerId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Reporter not found");
-        }
-        User owner = userRepository.findById(item.getOwnerId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Reporter not found"));
-        return ContactResponse.builder()
-                .name(owner.getName())
-                .email(owner.getEmail())
-                .phoneNumber(owner.getPhoneNumber())
-                .build();
     }
 
     /**
@@ -165,6 +127,8 @@ public class ItemService {
      * @return the saved item
      */
     public Item createItem(Item item) {
+        // Always a new item. A client-sent id would overwrite an existing report.
+        item.setId(null);
         applyTargetedFoundRules(item);
         item.setStatus("OPEN");
         if (item.getReportedAt() == null) {
@@ -252,11 +216,14 @@ public class ItemService {
                     continue;
                 }
                 if (candidate.getOwnerId() == null
-                        || candidate.getOwnerId().equals(newItem.getOwnerId())
-                        || !notifiedOwners.add(candidate.getOwnerId())) {
+                        || candidate.getOwnerId().equals(newItem.getOwnerId())) {
                     continue;
                 }
                 if (titleOverlapScore(candidate.getTitle(), newItem.getTitle()) < 1) {
+                    continue;
+                }
+                // Checked last, so only a real match counts as "notified".
+                if (!notifiedOwners.add(candidate.getOwnerId())) {
                     continue;
                 }
                 Optional<User> owner = userRepository.findById(candidate.getOwnerId());
@@ -270,9 +237,10 @@ public class ItemService {
     }
 
     /**
-     * Removes an item by id.
+     * Removes an item and every claim on it. Only the owner can do this.
      *
-     * @param id the item
+     * @param id     the item
+     * @param userId the signed-in user
      */
     public void deleteItem(String id, String userId) {
         Item item = itemRepository.findById(id)
@@ -282,6 +250,8 @@ public class ItemService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Not allowed to delete this item");
         }
+        // Claims first, so a failure in between never leaves claims without an item.
+        claimRepository.deleteByItemId(id);
         itemRepository.deleteById(id);
     }
 
@@ -316,7 +286,7 @@ public class ItemService {
             String newUrl = updates.getImageUrl().isBlank() ? null : updates.getImageUrl().trim();
             String previousUrl = item.getImageUrl();
             if (!Objects.equals(blankToNull(previousUrl), newUrl)) {
-                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl);
+                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl, id);
             }
             item.setImageUrl(newUrl);
         }
@@ -349,6 +319,10 @@ public class ItemService {
         if (!userId.equals(item.getOwnerId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Not allowed to close this report");
+        }
+        if ("CLOSED".equalsIgnoreCase(item.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "This report is already closed");
         }
         item.setStatus("CLOSED");
         item.setClosureReason(closureReason);
@@ -565,7 +539,8 @@ public class ItemService {
         return item != null && StringUtils.hasText(item.getTargetLostReportId());
     }
 
-    private boolean canViewerSee(Item item, String viewerId) {
+    /** Private found reports are only for the finder and the lost-item owner. */
+    boolean canViewerSee(Item item, String viewerId) {
         if (!isPrivateTargeted(item)) {
             return true;
         }

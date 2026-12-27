@@ -119,6 +119,17 @@
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_close"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingStart="@dimen/space_12"
+                        android:paddingEnd="@dimen/space_4"
+                        android:text="@string/btn_close_report"
+                        android:textColor="@color/brand_accent" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_edit"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
@@ -135,7 +146,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minWidth="0dp"
-                        android:paddingStart="@dimen/space_4"
+                        android:paddingStart="@dimen/space_12"
                         android:paddingEnd="0dp"
                         android:text="@string/btn_delete"
                         android:textColor="@color/type_lost" />

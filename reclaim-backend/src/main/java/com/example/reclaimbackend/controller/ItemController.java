@@ -1,8 +1,8 @@
 package com.example.reclaimbackend.controller;
 
 import com.example.reclaimbackend.dto.CloseReportRequest;
-import com.example.reclaimbackend.dto.ContactResponse;
 import com.example.reclaimbackend.model.Item;
+import com.example.reclaimbackend.service.ClaimService;
 import com.example.reclaimbackend.service.ItemService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +32,7 @@ import java.util.List;
 public class ItemController {
 
     private final ItemService itemService;
+    private final ClaimService claimService;
 
     @GetMapping
     public ResponseEntity<List<Item>> getAllItems(Authentication authentication) {
@@ -82,12 +83,6 @@ public class ItemController {
         return ResponseEntity.ok(itemService.findMatchesForLostItem(id, userId));
     }
 
-    @GetMapping("/{id}/contact")
-    public ResponseEntity<ContactResponse> getLostItemOwnerContact(
-            @PathVariable String id) {
-        return ResponseEntity.ok(itemService.getLostItemOwnerContact(id));
-    }
-
     @GetMapping("/{id}")
     public ResponseEntity<Item> getItemById(@PathVariable String id,
                                             Authentication authentication) {
@@ -119,7 +114,7 @@ public class ItemController {
                                             Authentication authentication) {
         String userId = authentication.getName();
         return ResponseEntity.ok(
-                itemService.closeReport(id, userId, request.getClosureReason()));
+                claimService.closeReport(id, userId, request.getClosureReason()));
     }
 
     @DeleteMapping("/{id}")

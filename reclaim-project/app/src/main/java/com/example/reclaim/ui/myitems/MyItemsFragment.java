@@ -18,6 +18,7 @@ import com.example.reclaim.adapter.MyReportAdapter;
 import com.example.reclaim.data.AppDataRefresh;
 import com.example.reclaim.databinding.FragmentMyItemsBinding;
 import com.example.reclaim.model.Item;
+import com.example.reclaim.network.CloseReportRequest;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
@@ -34,7 +35,7 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * The user's reports, with edit and delete.
+ * The user's reports, with close, edit and delete.
  */
 public class MyItemsFragment extends Fragment implements MyReportAdapter.Listener {
 
@@ -146,6 +147,61 @@ public class MyItemsFragment extends Fragment implements MyReportAdapter.Listene
         boolean empty = filtered.isEmpty();
         binding.textEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
         binding.recyclerMyItems.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onClose(@NonNull Item item) {
+        String[] labels = {
+                getString(R.string.closure_owner_found),
+                getString(R.string.closure_owner_not_found)
+        };
+        String[] reasons = {
+                CloseReportRequest.OWNER_FOUND,
+                CloseReportRequest.OWNER_NOT_FOUND
+        };
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.close_report_title)
+                .setItems(labels, (d, which) -> closeReport(item, reasons[which]))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void closeReport(@NonNull Item item, @NonNull String reason) {
+        String authHeader = TokenManager.getAuthHeader(requireContext());
+        if (authHeader == null || item.getId() == null) {
+            return;
+        }
+
+        binding.progress.setVisibility(View.VISIBLE);
+        apiService.closeReport(authHeader, item.getId(), new CloseReportRequest(reason))
+                .enqueue(new Callback<Item>() {
+                    @Override
+                    public void onResponse(@NonNull Call<Item> call,
+                                           @NonNull Response<Item> response) {
+                        if (binding == null || !isAdded()) {
+                            return;
+                        }
+                        binding.progress.setVisibility(View.GONE);
+                        if (response.isSuccessful()) {
+                            Toast.makeText(requireContext(),
+                                    R.string.msg_report_closed, Toast.LENGTH_SHORT).show();
+                            loadMyItems();
+                        } else {
+                            ConnectionToasts.showIfOnline(requireContext(),
+                                    R.string.error_generic, Toast.LENGTH_SHORT);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<Item> call, @NonNull Throwable t) {
+                        if (binding == null || !isAdded()) {
+                            return;
+                        }
+                        binding.progress.setVisibility(View.GONE);
+                        ConnectionToasts.showIfOnline(requireContext(),
+                                R.string.error_generic, Toast.LENGTH_SHORT);
+                    }
+                });
     }
 
     @Override

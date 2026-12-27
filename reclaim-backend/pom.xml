@@ -20,8 +20,6 @@
     <properties>
         <java.version>17</java.version>
         <lombok.version>1.18.48</lombok.version>
-        <mockito.version>5.20.0</mockito.version>
-        <byte-buddy.version>1.17.7</byte-buddy.version>
         <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
@@ -95,18 +93,6 @@
             <artifactId>spring-boot-devtools</artifactId>
             <scope>runtime</scope>
             <optional>true</optional>
-        </dependency>
-
-        <!-- Testing -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 

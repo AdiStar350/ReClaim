@@ -6,7 +6,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
@@ -26,7 +25,7 @@ public class PendingRegistration {
     @Id
     private String id;
 
-    @Indexed(unique = true)
+    /** Unique (one signup per email). The index is made in MongoIndexConfig. */
     private String email;
 
     /** Hashed password. Copied onto the user later. */

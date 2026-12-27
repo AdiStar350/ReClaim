@@ -11,7 +11,6 @@
 
     <!-- Text -->
     <!-- On dark surfaces -->
-    <color name="text_on_dark">#DCD7C9</color>
     <!-- On accent. White. -->
     <color name="text_on_accent">#FFFFFF</color>
     <!-- Main text on light surfaces -->
@@ -30,17 +29,12 @@
     <color name="status_pending_text">#8A6D00</color>
 
     <!-- Item type badges -->
-    <color name="type_lost_bg">#FFF3E0</color>
     <color name="type_lost_text">#BF360C</color>
-    <color name="type_found_bg">#E8F5E9</color>
-    <color name="type_found_text">#2E7D32</color>
     <!-- Solid fills, used in code -->
     <color name="type_lost">#BF360C</color>
     <color name="type_found">#2E7D32</color>
 
     <!-- Chip colours -->
-    <color name="chip_filter_selected">#A27B5C</color>
-    <color name="chip_filter_unselected">#E8E4DC</color>
 
     <!-- Material 3 roles -->
     <color name="md_theme_primary">#A27B5C</color>

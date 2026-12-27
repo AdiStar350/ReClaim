@@ -10,6 +10,7 @@ import com.example.reclaimbackend.model.User;
 import com.example.reclaimbackend.repository.ClaimRepository;
 import com.example.reclaimbackend.repository.ItemRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ public class ClaimService {
 
     private final ClaimRepository claimRepository;
     private final ItemRepository itemRepository;
+    private final ItemService itemService;
     private final UserService userService;
     private final PushNotificationService pushNotificationService;
 
@@ -38,22 +40,32 @@ public class ClaimService {
     // ---
 
     /**
-     * Saves a new claim if the item is open and not the user's own.
+     * Saves a new claim on an open found report the user can see and did not file.
+     * One pending claim per person per item.
      *
      * @param request    item id and answer
      * @param claimantId the signed-in user
      * @return the saved claim
-     * @throws ResponseStatusException 404 if the item is missing
-     * @throws ResponseStatusException 400 if the item is closed
+     * @throws ResponseStatusException 404 if the item is missing or private to others
+     * @throws ResponseStatusException 400 if the item is closed or is a lost report
+     * @throws ResponseStatusException 409 if the user already has a pending claim on it
      * @throws ResponseStatusException 400 if the owner claims their own item
      */
     public Claim submitClaim(ClaimRequest request, String claimantId) {
 
-        // Check the item exists
+        // Check the item exists and this user may see it
         Item item = itemRepository.findById(request.getItemId())
+                .filter(found -> itemService.canViewerSee(found, claimantId))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Item not found with ID: " + request.getItemId()));
+
+        // Only found reports can be claimed
+        if (!"FOUND".equalsIgnoreCase(item.getType())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only found items can be claimed");
+        }
 
         // Check the item is still open
         if ("CLOSED".equalsIgnoreCase(item.getStatus())) {
@@ -69,6 +81,12 @@ public class ClaimService {
                     "You cannot claim your own item");
         }
 
+        // One pending claim at a time
+        if (!claimRepository.findByItemIdAndClaimantIdAndStatus(
+                item.getId(), claimantId, "PENDING").isEmpty()) {
+            throw alreadyClaimed();
+        }
+
         // Save the claim as pending
         Claim claim = Claim.builder()
             .itemId(request.getItemId())
@@ -77,7 +95,13 @@ public class ClaimService {
             .status("PENDING")
             .build();
 
-        Claim saved = claimRepository.save(claim);
+        Claim saved;
+        try {
+            saved = claimRepository.save(claim);
+        } catch (DuplicateKeyException e) {
+            // A second tap got past the check above.
+            throw alreadyClaimed();
+        }
 
         // Tell the owner about the claim.
         // A failed push does not undo the claim.
@@ -92,6 +116,12 @@ public class ClaimService {
         }
 
         return saved;
+    }
+
+    private static ResponseStatusException alreadyClaimed() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "You already have a pending claim on this item");
     }
 
     // ---
@@ -169,25 +199,41 @@ public class ClaimService {
             }
             itemRepository.save(item);
 
-            // Decline the other pending claims
-            List<Claim> otherPendingClaims = claimRepository
-                    .findByItemIdAndStatus(claim.getItemId(), "PENDING");
-
-            for (Claim otherClaim : otherPendingClaims) {
-                // Skip the one we just approved
-                if (!otherClaim.getId().equals(claimId)) {
-                    otherClaim.setStatus("REJECTED");
-                    otherClaim.setClosureReason(ClosureReasons.CLAIM_DECLINED);
-                    otherClaim.setDecisionAcknowledged(false);
-                    claimRepository.save(otherClaim);
-                    notifyClaimantOfDecision(otherClaim, item, false);
-                }
-            }
+            // This claim is already approved, so only the others are left
+            declinePendingClaims(item);
         }
 
         notifyClaimantOfDecision(claim, item, approved);
 
         return claim;
+    }
+
+    /**
+     * Closes a report for its owner and declines any claims still waiting on it.
+     *
+     * @param itemId        the report
+     * @param userId        the signed-in user
+     * @param closureReason why it was closed
+     * @return the closed report
+     */
+    @Transactional
+    public Item closeReport(String itemId, String userId, String closureReason) {
+        Item closed = itemService.closeReport(itemId, userId, closureReason);
+        declinePendingClaims(closed);
+        return closed;
+    }
+
+    /**
+     * Declines every claim still pending on an item and tells the claimants.
+     */
+    private void declinePendingClaims(Item item) {
+        for (Claim pending : claimRepository.findByItemIdAndStatus(item.getId(), "PENDING")) {
+            pending.setStatus("REJECTED");
+            pending.setClosureReason(ClosureReasons.CLAIM_DECLINED);
+            pending.setDecisionAcknowledged(false);
+            claimRepository.save(pending);
+            notifyClaimantOfDecision(pending, item, false);
+        }
     }
 
     /**
@@ -206,14 +252,6 @@ public class ClaimService {
         }
     }
 
-    /**
-     * Looks for the claimant's open lost report that looks like the same item.
-     * Same category, overlapping title. Best title overlap wins if several match.
-     *
-     * @param claimedItem the report that was just approved
-     * @param claimantId  the user whose claim was approved
-     * @return the best matching lost report, or {@code null}
-     */
     /**
      * Uses the explicit lost-report link when this found report was filed
      * with "I found this". Otherwise looks for a similar open lost report.
@@ -234,6 +272,14 @@ public class ClaimService {
         return findActiveMatchingLostReport(claimedItem, claimantId);
     }
 
+    /**
+     * Looks for the claimant's open lost report that looks like the same item.
+     * Same category, overlapping title. Best title overlap wins if several match.
+     *
+     * @param claimedItem the report that was just approved
+     * @param claimantId  the user whose claim was approved
+     * @return the best matching lost report, or {@code null}
+     */
     private Item findActiveMatchingLostReport(Item claimedItem, String claimantId) {
         if (claimantId == null) {
             return null;
@@ -285,12 +331,23 @@ public class ClaimService {
     // ---
 
     /**
-     * All claims on one item.
+     * All claims on one item. Only the item owner can see them.
      *
-     * @param itemId the item
+     * @param itemId   the item
+     * @param viewerId the signed-in user
      * @return claims on that item
+     * @throws ResponseStatusException 404 if the item is missing
+     * @throws ResponseStatusException 403 if the viewer is not the owner
      */
-    public List<Claim> getClaimsByItem(String itemId) {
+    public List<Claim> getClaimsByItem(String itemId, String viewerId) {
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Item not found"));
+        if (!viewerId.equals(item.getOwnerId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the item owner can view claims on this item");
+        }
         return claimRepository.findByItemId(itemId);
     }
 
@@ -315,13 +372,36 @@ public class ClaimService {
     }
 
     /**
-     * One claim by id.
+     * One claim, if the viewer made it or owns the item.
+     *
+     * @param claimId  the claim
+     * @param viewerId the signed-in user
+     * @return the claim
+     * @throws ResponseStatusException 404 if missing
+     * @throws ResponseStatusException 403 if the viewer is not part of the claim
+     */
+    public Claim getVisibleClaim(String claimId, String viewerId) {
+        Claim claim = getClaimById(claimId);
+        boolean allowed = viewerId.equals(claim.getClaimantId())
+                || itemRepository.findById(claim.getItemId())
+                        .map(item -> viewerId.equals(item.getOwnerId()))
+                        .orElse(false);
+        if (!allowed) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the claimant or item owner can view this claim");
+        }
+        return claim;
+    }
+
+    /**
+     * One claim by id. No access check; for use inside this service.
      *
      * @param claimId the claim
      * @return the claim
      * @throws ResponseStatusException 404 if missing
      */
-    public Claim getClaimById(String claimId) {
+    private Claim getClaimById(String claimId) {
         return claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,

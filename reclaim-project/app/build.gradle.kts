@@ -34,14 +34,12 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = googleMapsApiKey
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -62,7 +60,6 @@ dependencies {
     implementation(libs.fragment)
     implementation(libs.constraintlayout)
     implementation(libs.recyclerview)
-    implementation(libs.cardview)
     implementation(libs.swiperefreshlayout)
 
     // Lifecycle
@@ -98,9 +95,4 @@ dependencies {
 
     // WorkManager (background sync when connectivity returns)
     implementation(libs.work.runtime)
-
-    // Testing
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.test.ext.junit)
-    androidTestImplementation(libs.androidx.test.espresso.core)
 }

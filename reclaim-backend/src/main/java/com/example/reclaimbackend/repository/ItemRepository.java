@@ -30,22 +30,6 @@ public interface ItemRepository extends MongoRepository<Item, String> {
     List<Item> findByCategory(String category);
 
     /**
-     * Items of one type ("Lost" or "Found").
-     *
-     * @param type Lost or Found
-     * @return matching items
-     */
-    List<Item> findByType(String type);
-
-    /**
-     * Items with one status.
-     *
-     * @param status OPEN or CLOSED
-     * @return matching items
-     */
-    List<Item> findByStatus(String status);
-
-    /**
      * Found reports written for one of these lost reports.
      */
     List<Item> findByTargetLostReportIdIn(List<String> targetLostReportIds);

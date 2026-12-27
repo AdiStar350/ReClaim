@@ -19,13 +19,11 @@ import com.example.reclaim.R;
 import com.example.reclaim.data.AppStateEvents;
 import com.example.reclaim.databinding.ActivityItemDetailsBinding;
 import com.example.reclaim.model.Claim;
-import com.example.reclaim.model.ContactResponse;
 import com.example.reclaim.model.Item;
 import com.example.reclaim.network.ClaimRequest;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
-import com.example.reclaim.ui.profile.ContactInfoDialog;
 import com.example.reclaim.ui.report.ReportActivity;
 import com.example.reclaim.util.ConnectionToasts;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -72,6 +70,7 @@ public class ItemDetailsActivity extends AppCompatActivity {
     /** Who created this report. */
     private String ownerId;
     private String itemType;
+    private String itemStatus;
     private boolean claimSubmitting;
     private boolean hasUserAlreadyInteracted;
 
@@ -125,6 +124,7 @@ public class ItemDetailsActivity extends AppCompatActivity {
         verificationQuestion = getIntent().getStringExtra(EXTRA_ITEM_VERIFICATION_QUESTION);
         ownerId = getIntent().getStringExtra(EXTRA_ITEM_OWNER_ID);
         itemType = getIntent().getStringExtra(EXTRA_ITEM_TYPE);
+        itemStatus = getIntent().getStringExtra(EXTRA_ITEM_STATUS);
         hasUserAlreadyInteracted = getIntent().getBooleanExtra(
                 EXTRA_HAS_USER_ALREADY_INTERACTED, false)
                 || AppStateEvents.wasItemInteracted(itemId);
@@ -174,6 +174,12 @@ public class ItemDetailsActivity extends AppCompatActivity {
         verificationQuestion = item.getVerificationQuestion();
         ownerId = item.getOwnerId();
         itemType = item.getType();
+        itemStatus = item.getStatus();
+        if ("FOUND".equalsIgnoreCase(itemType)) {
+            // The server knows if the claim is still pending. A declined one can be sent again.
+            // Lost items keep the flag, since a found report may still be queued offline.
+            AppStateEvents.clearItemInteracted(itemId);
+        }
         hasUserAlreadyInteracted = item.hasUserAlreadyInteracted()
                 || AppStateEvents.wasItemInteracted(itemId);
         bindFields(
@@ -277,13 +283,13 @@ public class ItemDetailsActivity extends AppCompatActivity {
 
     /**
      * Lost reports let a finder file a found report.
-     * Found reports show a claim button. Hidden if you own the report.
+     * Found reports show a claim button. Hidden if you own the report or it is closed.
      */
     private void setupBottomAction() {
         if (claimSubmitting) {
             return;
         }
-        if (isCurrentUserOwner()) {
+        if (isCurrentUserOwner() || "CLOSED".equalsIgnoreCase(itemStatus)) {
             binding.bottomClaimContainer.setVisibility(View.GONE);
             return;
         }
@@ -339,47 +345,6 @@ public class ItemDetailsActivity extends AppCompatActivity {
         intent.putExtra(ReportActivity.EXTRA_LOCK_FOUND_TYPE, true);
         intent.putExtra(ReportActivity.EXTRA_TARGET_LOST_REPORT_ID, itemId);
         foundReportLauncher.launch(intent);
-    }
-
-    private void loadReporterContact() {
-        String authHeader = TokenManager.getAuthHeader(this);
-        if (authHeader == null || TextUtils.isEmpty(itemId)) {
-            Toast.makeText(this, R.string.msg_contact_load_failed, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        binding.btnClaim.setEnabled(false);
-        apiService.getLostItemOwnerContact(authHeader, itemId)
-                .enqueue(new Callback<ContactResponse>() {
-                    @Override
-                    public void onResponse(@NonNull Call<ContactResponse> call,
-                                           @NonNull Response<ContactResponse> response) {
-                        binding.btnClaim.setEnabled(true);
-                        if (response.isSuccessful() && response.body() != null) {
-                            ContactInfoDialog.show(ItemDetailsActivity.this, response.body(),
-                                    ItemDetailsActivity.this,
-                                    callback -> {
-                                        String header = TokenManager.getAuthHeader(
-                                                ItemDetailsActivity.this);
-                                        if (header == null || TextUtils.isEmpty(itemId)) {
-                                            return;
-                                        }
-                                        apiService.getLostItemOwnerContact(header, itemId)
-                                                .enqueue(callback);
-                                    });
-                        } else {
-                            ConnectionToasts.showIfOnline(ItemDetailsActivity.this,
-                                    R.string.msg_contact_load_failed, Toast.LENGTH_SHORT);
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(@NonNull Call<ContactResponse> call,
-                                          @NonNull Throwable t) {
-                        binding.btnClaim.setEnabled(true);
-                        ConnectionToasts.showIfOnline(ItemDetailsActivity.this,
-                                R.string.msg_contact_load_failed, Toast.LENGTH_SHORT);
-                    }
-                });
     }
 
     /**
@@ -508,6 +473,9 @@ public class ItemDetailsActivity extends AppCompatActivity {
                 break;
             case 401:
                 errorMsg = getString(R.string.msg_session_expired);
+                break;
+            case 409:
+                errorMsg = getString(R.string.msg_claim_already_pending);
                 break;
             case 404:
                 errorMsg = getString(R.string.msg_item_not_found);

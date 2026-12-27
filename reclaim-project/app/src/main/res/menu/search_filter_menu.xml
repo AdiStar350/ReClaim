@@ -10,6 +10,8 @@
             <item android:id="@+id/cat_documents" android:title="@string/filter_documents" />
             <item android:id="@+id/cat_keys" android:title="@string/filter_keys" />
             <item android:id="@+id/cat_wallets" android:title="@string/filter_wallets" />
+            <item android:id="@+id/cat_clothing" android:title="@string/filter_clothing" />
+            <item android:id="@+id/cat_bags" android:title="@string/filter_bags" />
             <item android:id="@+id/cat_other" android:title="@string/filter_other" />
         </menu>
     </item>

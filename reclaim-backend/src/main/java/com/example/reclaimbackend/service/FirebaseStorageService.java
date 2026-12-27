@@ -1,11 +1,18 @@
 package com.example.reclaimbackend.service;
 
+import com.example.reclaimbackend.model.Item;
+import com.example.reclaimbackend.model.PendingRegistration;
+import com.example.reclaimbackend.model.User;
 import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.Bucket;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.cloud.StorageClient;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,6 +31,7 @@ import java.util.regex.Pattern;
  * so this runs before the new URL is saved.
  */
 @Service
+@RequiredArgsConstructor
 public class FirebaseStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(FirebaseStorageService.class);
@@ -35,21 +43,26 @@ public class FirebaseStorageService {
             "^https://firebasestorage\\.googleapis\\.com/v0/b/([^/]+)/o/([^?]+)",
             Pattern.CASE_INSENSITIVE);
 
+    private final MongoTemplate mongoTemplate;
+
     /**
      * Deletes {@code previousUrl} when it is being replaced.
-     * Skips blank, same, or non-Firebase links. Throws if delete fails
+     * Skips blank, same, or non-Firebase links, and photos that any other
+     * record still uses, so nobody can delete someone else's photo. Throws if delete fails
      * for a reason other than the file already being gone.
+     *
+     * @param recordId the item or user whose photo is changing
      */
-    public void deleteReplacedImage(String previousUrl, String newUrl) {
+    public void deleteReplacedImage(String previousUrl, String newUrl, String recordId) {
         String previous = blankToNull(previousUrl);
         String next = blankToNull(newUrl);
         if (previous == null || previous.equals(next)) {
             return;
         }
-        deleteStoredImage(previous);
+        deleteStoredImage(previous, recordId);
     }
 
-    public void deleteStoredImage(String downloadUrl) {
+    private void deleteStoredImage(String downloadUrl, String recordId) {
         String url = blankToNull(downloadUrl);
         if (url == null) {
             return;
@@ -62,6 +75,10 @@ public class FirebaseStorageService {
         if (!isAppObject(location.objectPath)) {
             log.warn("Refusing to delete storage path outside items/profiles: {}",
                     location.objectPath);
+            return;
+        }
+        if (isUsedElsewhere(location.objectPath, recordId)) {
+            log.warn("Keeping {}; another record still uses it", location.objectPath);
             return;
         }
         if (FirebaseApp.getApps().isEmpty()) {
@@ -86,10 +103,32 @@ public class FirebaseStorageService {
         }
 
         if (lastError != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+            // 500, not 502, so the app does not read this as the server being down.
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "Could not delete the previous image from storage", lastError);
         }
         log.info("Storage object already absent for {}", location.objectPath);
+    }
+
+    /**
+     * True if any record other than {@code recordId} points at this photo.
+     * Matches on the file name (a random UUID), since the same photo can have
+     * several valid links.
+     */
+    private boolean isUsedElsewhere(String objectPath, String recordId) {
+        String fileName = objectPath.substring(objectPath.lastIndexOf('/') + 1);
+        if (fileName.isBlank()) {
+            return true;
+        }
+        return pointsAt(Item.class, "imageUrl", fileName, recordId)
+                || pointsAt(User.class, "profilePictureUrl", fileName, recordId)
+                || pointsAt(PendingRegistration.class, "profilePictureUrl", fileName, recordId);
+    }
+
+    private boolean pointsAt(Class<?> type, String field, String fileName, String recordId) {
+        return mongoTemplate.exists(new Query(new Criteria().andOperator(
+                Criteria.where(field).regex(Pattern.quote(fileName)),
+                Criteria.where("id").ne(recordId))), type);
     }
 
     private boolean deleteFromBucket(String bucketName, String objectPath) {

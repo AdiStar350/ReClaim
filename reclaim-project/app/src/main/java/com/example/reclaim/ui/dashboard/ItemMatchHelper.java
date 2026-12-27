@@ -3,6 +3,7 @@ package com.example.reclaim.ui.dashboard;
 import com.example.reclaim.model.Item;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -91,7 +92,9 @@ public final class ItemMatchHelper {
         if (lostAt == null) {
             return true;
         }
-        return foundAt != null && !foundAt.isBefore(lostAt);
+        ZoneId zone = ZoneId.systemDefault();
+        return foundAt != null
+                && !foundAt.atZone(zone).toLocalDate().isBefore(lostAt.atZone(zone).toLocalDate());
     }
 
     private static Instant parseReportedAt(String reportedAt) {

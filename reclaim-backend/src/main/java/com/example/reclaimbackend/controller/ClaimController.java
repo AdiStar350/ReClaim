@@ -89,14 +89,17 @@ public class ClaimController {
     // ---
 
     /**
-     * All claims on one item.
+     * All claims on one item. Only the item owner can see them.
      *
-     * @param itemId the item
+     * @param itemId         the item
+     * @param authentication the signed-in user
      * @return 200 with the claims
      */
     @GetMapping("/item/{itemId}")
-    public ResponseEntity<List<Claim>> getClaimsByItem(@PathVariable String itemId) {
-        List<Claim> claims = claimService.getClaimsByItem(itemId);
+    public ResponseEntity<List<Claim>> getClaimsByItem(
+            @PathVariable String itemId,
+            Authentication authentication) {
+        List<Claim> claims = claimService.getClaimsByItem(itemId, authentication.getName());
         return ResponseEntity.ok(claims);
     }
 
@@ -114,14 +117,17 @@ public class ClaimController {
     }
 
     /**
-     * One claim by id.
+     * One claim by id. Only the claimant or item owner can see it.
      *
-     * @param claimId the claim
+     * @param claimId        the claim
+     * @param authentication the signed-in user
      * @return 200 with the claim
      */
     @GetMapping("/{claimId}")
-    public ResponseEntity<Claim> getClaimById(@PathVariable String claimId) {
-        Claim claim = claimService.getClaimById(claimId);
+    public ResponseEntity<Claim> getClaimById(
+            @PathVariable String claimId,
+            Authentication authentication) {
+        Claim claim = claimService.getVisibleClaim(claimId, authentication.getName());
         return ResponseEntity.ok(claim);
     }
 

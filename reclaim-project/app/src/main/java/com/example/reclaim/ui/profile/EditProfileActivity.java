@@ -1,5 +1,7 @@
 package com.example.reclaim.ui.profile;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -12,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.bumptech.glide.Glide;
 import com.example.reclaim.R;
@@ -23,8 +27,10 @@ import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
 import com.example.reclaim.network.UpdateProfileRequest;
 import com.example.reclaim.storage.ImageUploadService;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,6 +59,34 @@ public class EditProfileActivity extends AppCompatActivity {
     @Nullable
     private Uri selectedImageUri;
 
+    /** Where the camera saves the next photo. */
+    @Nullable
+    private Uri cameraImageUri;
+
+    /**
+     * Opens the camera. {@code true} if a photo was saved to {@link #cameraImageUri}.
+     */
+    private final ActivityResultLauncher<Uri> cameraLauncher =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+                if (success && cameraImageUri != null) {
+                    selectedImageUri = cameraImageUri;
+                    showAvatar(cameraImageUri);
+                }
+            });
+
+    /**
+     * Asks for camera permission. If allowed, opens the camera.
+     */
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    launchCamera();
+                } else {
+                    Toast.makeText(this,
+                            R.string.msg_camera_permission_required, Toast.LENGTH_SHORT).show();
+                }
+            });
+
     /**
      * Picks a photo from the gallery and shows a preview.
      */
@@ -74,11 +108,58 @@ public class EditProfileActivity extends AppCompatActivity {
         binding.toolbarEditProfile.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         binding.btnSaveProfile.setOnClickListener(v -> saveProfile());
 
-        View.OnClickListener pickPhoto = v -> galleryLauncher.launch("image/*");
+        View.OnClickListener pickPhoto = v -> showImageChooserDialog();
         binding.cardAvatar.setOnClickListener(pickPhoto);
         binding.btnChangePhoto.setOnClickListener(pickPhoto);
 
         loadProfile();
+    }
+
+    /**
+     * Asks whether to take a photo or pick one.
+     */
+    private void showImageChooserDialog() {
+        String[] options = {
+                getString(R.string.btn_take_photo),
+                getString(R.string.btn_choose_photo)
+        };
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_choose_image_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        requestCameraPermissionAndLaunch();
+                    } else {
+                        galleryLauncher.launch("image/*");
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * Opens the camera if allowed, or asks first.
+     */
+    private void requestCameraPermissionAndLaunch() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            launchCamera();
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    /**
+     * Makes a temp file and opens the camera.
+     */
+    private void launchCamera() {
+        File imageDir = new File(getCacheDir(), "images");
+        if (!imageDir.exists()) {
+            imageDir.mkdirs();
+        }
+        File imageFile = new File(imageDir, "profile_" + System.currentTimeMillis() + ".jpg");
+        cameraImageUri = FileProvider.getUriForFile(
+                this, getPackageName() + ".fileprovider", imageFile);
+        cameraLauncher.launch(cameraImageUri);
     }
 
     private void loadProfile() {

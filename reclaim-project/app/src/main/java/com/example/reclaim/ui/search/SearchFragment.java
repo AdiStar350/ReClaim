@@ -189,6 +189,8 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
         else if (id == R.id.cat_documents) selectedCategory = getString(R.string.filter_documents);
         else if (id == R.id.cat_keys) selectedCategory = getString(R.string.filter_keys);
         else if (id == R.id.cat_wallets) selectedCategory = getString(R.string.filter_wallets);
+        else if (id == R.id.cat_clothing) selectedCategory = getString(R.string.filter_clothing);
+        else if (id == R.id.cat_bags) selectedCategory = getString(R.string.filter_bags);
         else if (id == R.id.cat_other) selectedCategory = getString(R.string.filter_other);
         else if (id == R.id.type_all) typeFilter = ItemFilterHelper.TypeFilter.ALL;
         else if (id == R.id.type_lost) typeFilter = ItemFilterHelper.TypeFilter.LOST;

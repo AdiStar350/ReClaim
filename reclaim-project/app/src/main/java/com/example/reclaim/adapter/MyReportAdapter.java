@@ -17,11 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The user's own reports, with edit and delete.
+ * The user's own reports, with close, edit and delete.
  */
 public class MyReportAdapter extends RecyclerView.Adapter<MyReportAdapter.ViewHolder> {
 
     public interface Listener {
+        void onClose(@NonNull Item item);
+
         void onEdit(@NonNull Item item);
 
         void onDelete(@NonNull Item item);
@@ -95,6 +97,7 @@ public class MyReportAdapter extends RecyclerView.Adapter<MyReportAdapter.ViewHo
             // Only the buttons do something. The card
             // itself is not clickable, so a stray tap
             // does not open the edit form.
+            binding.btnClose.setOnClickListener(v -> listener.onClose(item));
             binding.btnEdit.setOnClickListener(v -> listener.onEdit(item));
             binding.btnDelete.setOnClickListener(v -> listener.onDelete(item));
             binding.getRoot().setOnClickListener(null);

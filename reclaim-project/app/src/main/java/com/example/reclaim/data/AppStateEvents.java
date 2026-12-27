@@ -50,6 +50,18 @@ public final class AppStateEvents {
         return !TextUtils.isEmpty(itemId) && INTERACTED_ITEM_IDS.contains(itemId);
     }
 
+    /** Drops the local flag once the server has given the real answer. */
+    public static void clearItemInteracted(@Nullable String itemId) {
+        if (!TextUtils.isEmpty(itemId)) {
+            INTERACTED_ITEM_IDS.remove(itemId);
+        }
+    }
+
+    /** Drops all flags. They belong to the user who just signed out. */
+    public static void clearAllInteracted() {
+        INTERACTED_ITEM_IDS.clear();
+    }
+
     /**
      * Runs {@code onChanged} for ticks after this subscribe.
      * The current value is skipped so opening a screen does not fetch twice.

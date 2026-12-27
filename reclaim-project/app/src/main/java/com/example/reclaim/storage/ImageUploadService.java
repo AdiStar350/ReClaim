@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Sends a smaller JPEG to Firebase Storage.
- * Path is {@code items/} or {@code profiles/}, then user id and a file name.
+ * Path is {@code items/} or {@code profiles/}, then this device's Firebase uid and a file name.
  * Tries both bucket names and returns a download URL.
  */
 public final class ImageUploadService {
@@ -54,7 +54,7 @@ public final class ImageUploadService {
      *
      * @param context app context
      * @param imageUri local image uri
-     * @param userId   user id in the path
+     * @param userId   folder to use only if Firebase sign-in fails
      * @return download URL
      * @throws IOException if the image cannot be read or sent
      */
@@ -70,7 +70,7 @@ public final class ImageUploadService {
      *
      * @param context app context
      * @param imageUri local image uri
-     * @param userId   user id in the path
+     * @param userId   folder to use only if Firebase sign-in fails
      * @param folder   {@code items} or {@code profiles}
      * @return download URL
      * @throws IOException if the image cannot be read or sent
@@ -90,9 +90,11 @@ public final class ImageUploadService {
         Log.d(TAG, "Compressed JPEG size=" + compressed.length + " bytes");
 
         FirebaseApp app = firebaseApp(context);
-        ensureFirebaseAuth(app);
+        // storage.rules only accept files under the signed-in Firebase uid.
+        String firebaseUid = ensureFirebaseAuth(app);
+        String folderId = firebaseUid != null ? firebaseUid : userId;
 
-        String safeUserId = userId.replaceAll("[^A-Za-z0-9._-]", "_");
+        String safeUserId = folderId.replaceAll("[^A-Za-z0-9._-]", "_");
         String fileName = UUID.randomUUID() + ".jpg";
         Exception lastError = null;
         String fallbackMediaUrl = null;
@@ -222,10 +224,13 @@ public final class ImageUploadService {
 
     /**
      * Signs into Firebase anonymously so Storage accepts the upload.
-     * If that is off in the console, the write still goes ahead
-     * and relies on the storage rules.
+     * If that is off in the console, the write still goes ahead,
+     * but the current storage rules will refuse it.
+     *
+     * @return the Firebase uid, or {@code null} if sign-in failed
      */
-    private static void ensureFirebaseAuth(@NonNull FirebaseApp app) {
+    @Nullable
+    private static String ensureFirebaseAuth(@NonNull FirebaseApp app) {
         FirebaseAuth auth = FirebaseAuth.getInstance(app);
         try {
             FirebaseUser user = auth.getCurrentUser();
@@ -237,12 +242,13 @@ public final class ImageUploadService {
                 Tasks.await(user.getIdToken(true), 20, TimeUnit.SECONDS);
                 Log.d(TAG, "Firebase Auth ready uid=" + user.getUid()
                         + " anonymous=" + user.isAnonymous());
+                return user.getUid();
             }
         } catch (Exception e) {
             Log.w(TAG, "Anonymous Firebase Auth failed. Enable Anonymous sign-in "
-                    + "in Firebase Console, or deploy storage.rules that allow "
-                    + "unauthenticated JPEG writes under items/{userId}/{fileName}", e);
+                    + "in Firebase Console; storage.rules require it", e);
         }
+        return null;
     }
 
     @NonNull

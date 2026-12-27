@@ -3,7 +3,6 @@
 
     <!-- Login screen -->
     <string name="login_title">Welcome Back</string>
-    <string name="login_subtitle">Sign in to continue</string>
     <string name="hint_email">Email Address</string>
     <string name="hint_password">Password</string>
     <string name="btn_login">Sign In</string>
@@ -38,7 +37,6 @@
     <string name="msg_uploading_photo_register">Uploading photo…</string>
 
     <!-- Forgot / reset password -->
-    <string name="verify_title_reset">Reset your password</string>
     <string name="verify_subtitle_reset">Enter the 6-digit code we sent to\n%1$s</string>
     <string name="btn_continue">Continue</string>
     <string name="forgot_password_dialog_title">Reset password</string>
@@ -58,21 +56,15 @@
     <string name="msg_reset_invalid">Invalid or expired reset code</string>
 
     <!-- Dashboard -->
-    <string name="dashboard_title">Dashboard</string>
     <string name="dashboard_greeting">Hello there</string>
     <string name="dashboard_greeting_named">Hello, %1$s</string>
     <string name="dashboard_subtitle">Your lost &amp; found hub</string>
-    <string name="stat_total_items">Total</string>
-    <string name="stat_lost">Lost</string>
-    <string name="stat_found">Found</string>
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>
     <string name="nav_my_items">My Items</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_report_placeholder"> </string>
-    <string name="btn_report_fab">Report a Find</string>
     <string name="cd_create_report">Create report</string>
-    <string name="btn_new_report">New Report</string>
     <string name="btn_show_more">Show more</string>
     <string name="btn_edit">Edit</string>
     <string name="btn_delete">Delete</string>
@@ -99,6 +91,9 @@
     <string name="my_items_subtitle">Your lost and found reports</string>
     <string name="my_items_empty">You haven\'t reported any items yet.</string>
     <string name="tab_all_reports">All</string>
+    <string name="btn_close_report">Close</string>
+    <string name="close_report_title">Why are you closing this report?</string>
+    <string name="msg_report_closed">Report closed</string>
     <string name="delete_report_title">Delete report?</string>
     <string name="delete_report_message">Delete \"%1$s\"? This cannot be undone.</string>
     <string name="msg_report_deleted">Report deleted</string>
@@ -108,25 +103,19 @@
 
     <!-- Profile & settings -->
     <string name="profile_settings_title">Settings</string>
-    <string name="settings_section">Settings</string>
     <string name="settings_section_other">Other</string>
     <string name="settings_section_preferences">Preferences</string>
-    <string name="profile_section_personal">Personal Info</string>
     <string name="profile_section_account">Account</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_password_update">Password Update</string>
     <string name="edit_profile_title">Personal Info</string>
     <string name="cd_profile_avatar">Profile photo</string>
     <string name="cd_navigate">Open</string>
-    <string name="danger_zone_title">Danger zone</string>
-    <string name="delete_account_warning">Deleting your account removes all your reports and claims permanently.</string>
     <string name="btn_delete_account">Delete account</string>
     <string name="delete_account_title">Delete account</string>
     <string name="delete_account_dialog_message">Enter your full name and password to confirm account deletion.</string>
     <string name="hint_confirm_name">Confirm your full name</string>
-    <string name="msg_password_required">Password is required</string>
     <string name="msg_account_deleted">Account deleted</string>
-    <string name="msg_delete_account_failed">Could not delete account. Check your name and password.</string>
     <string name="msg_delete_account_name_required">Please enter your full name to confirm.</string>
     <string name="msg_delete_account_password_required">Please enter your password to confirm.</string>
     <string name="msg_delete_account_wrong_credentials">That name or password doesn\'t match your account. Please try again.</string>
@@ -135,7 +124,6 @@
     <string name="app_version_label">ReClaim v%1$s</string>
 
     <!-- List -->
-    <string name="list_title">Recent Finds</string>
     <string name="list_empty">No items found in your area</string>
     <string name="filter_all">All</string>
     <string name="filter_electronics">Electronics</string>
@@ -155,7 +143,6 @@
     <string name="search_hint">Search items…</string>
 
     <!-- Map -->
-    <string name="map_title">Items Map</string>
 
     <!-- Report screen -->
     <string name="report_title">Report an Item</string>
@@ -165,7 +152,6 @@
     <string name="type_lost">Lost</string>
     <string name="msg_submitting_report">Submitting report…</string>
     <string name="msg_report_failed">Failed to submit report. Please try again.</string>
-    <string name="msg_report_saved_offline">No internet connection. Your report was saved and will be sent automatically when you are back online.</string>
     <string name="msg_report_saved">The report has been saved</string>
 
     <!-- Offline dialog -->
@@ -187,12 +173,11 @@
     <string name="hint_item_description">Description</string>
     <string name="hint_item_category">Category</string>
     <string name="hint_item_location">Location</string>
-    <string name="hint_verification_question">Verification Question (hidden from public)</string>
+    <string name="hint_verification_question">Verification Question (shown to anyone claiming)</string>
     <string name="hint_verification_hint">e.g., What is the lock screen wallpaper?</string>
     <string name="btn_take_photo">Take Photo</string>
     <string name="btn_choose_photo">Choose from Gallery</string>
     <string name="btn_submit_report">Submit Report</string>
-    <string name="btn_pick_location">Pick Location on Map</string>
     <string name="btn_use_current_location">Use Current Location</string>
     <string name="label_location_picker">Tap the map to pick a location</string>
     <string name="dialog_choose_image_title">Add Photo</string>
@@ -208,7 +193,6 @@
     <string name="btn_claim">This is Mine!</string>
     <string name="btn_claim_pending">Claim Pending</string>
     <string name="btn_report_submitted">Report Submitted</string>
-    <string name="btn_show_contact_info">Show contact information</string>
     <string name="btn_i_found_this">I found this</string>
     <string name="report_found_for_lost_title">Report a found item</string>
     <string name="home_targeted_found_title">Someone found your item</string>
@@ -216,9 +200,7 @@
     <string name="label_reported_by">Reported by</string>
     <string name="label_date_found">Date Found</string>
     <string name="label_location">Location</string>
-    <string name="label_category">Category</string>
     <string name="label_description">Description</string>
-    <string name="label_status">Status</string>
     <string name="status_open">Open</string>
     <string name="status_closed">Closed</string>
 
@@ -228,10 +210,12 @@
     <string name="report_history_empty">You haven\'t made or claimed any reports yet.</string>
     <string name="history_role_reported">You reported</string>
     <string name="history_role_claimed">You claimed</string>
+    <string name="closure_owner_found">Owner found</string>
+    <string name="closure_owner_not_found">Owner not found</string>
+    <string name="closure_claim_approved">Claim approved</string>
     <string name="history_status_pending">Pending</string>
     <string name="history_status_approved">Approved</string>
     <string name="history_status_declined">Declined</string>
-    <string name="cd_report_history">Report history</string>
     <string name="home_pending_claims_subtitle">%1$d awaiting your review</string>
 
     <!-- Claim verification -->
@@ -256,17 +240,11 @@
 
     <!-- Profile screen -->
     <string name="profile_title">My Profile</string>
-    <string name="profile_my_reports">My Reports</string>
-    <string name="profile_my_claims">My Claims</string>
-    <string name="btn_edit_profile">Edit Profile</string>
     <string name="btn_review_pending_claims">Review Pending Claims</string>
     <string name="btn_approve_claim">Approve</string>
     <string name="btn_reject_claim">Reject</string>
-    <string name="btn_view_contact">View Contact</string>
     <string name="btn_save_profile">Save</string>
     <string name="btn_change_photo">Change Photo</string>
-    <string name="msg_uploading_photo">Uploading photo…</string>
-    <string name="pending_claims_title">Pending Claims</string>
     <string name="pending_claims_sheet_title">Review Pending Claims (%1$d)</string>
     <string name="label_claimant">From %1$s</string>
     <string name="pending_claim_unknown_claimant">a ReClaim user</string>
@@ -275,26 +253,17 @@
     <string name="contact_claimant_title">Claimant contact info</string>
     <string name="hint_profile_name">Full Name</string>
     <string name="hint_profile_phone">Phone Number</string>
-    <string name="contact_details_title">Owner Contact</string>
-    <string name="contact_details_message">Name: %1$s\nEmail: %2$s\nPhone: %3$s</string>
     <string name="msg_profile_load_failed">Failed to load profile</string>
     <string name="msg_profile_updated">Profile updated</string>
     <string name="msg_profile_update_failed">Failed to update profile</string>
     <string name="msg_name_required">Name is required</string>
-    <string name="msg_load_pending_claims_failed">Failed to load pending claims</string>
-    <string name="msg_claim_reviewed">Claim reviewed successfully</string>
     <string name="msg_claim_review_failed">Failed to review claim</string>
     <string name="msg_contact_unavailable">Contact details are not available</string>
     <string name="btn_logout">Log Out</string>
-    <string name="label_reports_count">Reports</string>
-    <string name="label_claims_count">Claims</string>
 
     <!-- General -->
-    <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
-    <string name="btn_retry">Retry</string>
     <string name="btn_cancel">Cancel</string>
-    <string name="btn_save">Save</string>
     <string name="btn_submit">Submit</string>
     <string name="btn_signing_in">Signing in…</string>
     <string name="btn_creating_account">Creating Account…</string>
@@ -360,6 +329,7 @@
     <string name="msg_login_to_claim">Please log in to submit a claim</string>
     <string name="msg_claim_submitted">Claim submitted successfully! The reporter will be notified.</string>
     <string name="msg_claim_already_claimed">This item has already been claimed or you cannot claim your own item.</string>
+    <string name="msg_claim_already_pending">You already have a pending claim on this item.</string>
     <string name="msg_session_expired">Session expired. Please log in again.</string>
     <string name="msg_item_not_found">Item not found.</string>
     <string name="msg_claim_submit_failed">Failed to submit claim (Error %1$d)</string>

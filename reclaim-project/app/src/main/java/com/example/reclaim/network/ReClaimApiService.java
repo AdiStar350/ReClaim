@@ -104,23 +104,10 @@ public interface ReClaimApiService {
     Call<List<Item>> getTargetedFoundReports(@Header("Authorization") String authHeader);
 
     /**
-     * Items in one category.
-     */
-    @GET("api/items/category/{category}")
-    Call<List<Item>> getItemsByCategory(
-            @Header("Authorization") String authHeader,
-            @retrofit2.http.Path("category") String category);
-
-    /**
      * One item by id.
      */
     @GET("api/items/{id}")
     Call<Item> getItemById(
-            @Header("Authorization") String authHeader,
-            @retrofit2.http.Path("id") String id);
-
-    @GET("api/items/{id}/contact")
-    Call<com.example.reclaim.model.ContactResponse> getLostItemOwnerContact(
             @Header("Authorization") String authHeader,
             @retrofit2.http.Path("id") String id);
 
@@ -197,6 +184,15 @@ public interface ReClaimApiService {
             @Header("Authorization") String authHeader,
             @retrofit2.http.Path("id") String id,
             @Body Item item);
+
+    /**
+     * Closes the user's own report. Waiting claims are declined.
+     */
+    @PUT("api/items/{id}/close")
+    Call<Item> closeReport(
+            @Header("Authorization") String authHeader,
+            @retrofit2.http.Path("id") String id,
+            @Body CloseReportRequest request);
 
     @retrofit2.http.DELETE("api/items/{id}")
     Call<Void> deleteItem(
