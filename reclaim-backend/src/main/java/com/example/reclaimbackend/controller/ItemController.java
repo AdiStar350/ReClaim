@@ -64,8 +64,10 @@ public class ItemController {
     }
 
     @GetMapping("/category/{category}")
-    public ResponseEntity<List<Item>> getItemsByCategory(@PathVariable String category) {
-        return ResponseEntity.ok(itemService.getItemsByCategory(category));
+    public ResponseEntity<List<Item>> getItemsByCategory(@PathVariable String category,
+                                                         Authentication authentication) {
+        return ResponseEntity.ok(
+                itemService.getItemsByCategory(category, authentication.getName()));
     }
 
     @GetMapping("/targeted-for-me")

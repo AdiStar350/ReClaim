@@ -8,9 +8,13 @@ import androidx.annotation.Nullable;
 
 import com.example.reclaim.sync.AuthSessionListener;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Keeps the login token in shared preferences.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TokenManager {
 
     /** Preferences file name. */
@@ -18,10 +22,6 @@ public final class TokenManager {
 
     /** Key for the token. */
     private static final String KEY_TOKEN = "jwt_token";
-
-    // Not meant to be created
-    private TokenManager() {
-    }
 
     /**
      * Saves the token and tells {@link AuthSessionListener}.

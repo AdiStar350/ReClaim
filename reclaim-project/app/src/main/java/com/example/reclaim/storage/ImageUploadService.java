@@ -21,6 +21,9 @@ import com.google.firebase.storage.StorageMetadata;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.UploadTask;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,6 +36,7 @@ import java.util.concurrent.TimeUnit;
  * Path is {@code items/} or {@code profiles/}, then this device's Firebase uid and a file name.
  * Tries both bucket names and returns a download URL.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ImageUploadService {
 
     private static final String TAG = "ImageUpload";
@@ -40,9 +44,6 @@ public final class ImageUploadService {
     private static final int MAX_IMAGE_DIMENSION = 1280;
     private static final int JPEG_QUALITY = 80;
     private static final int UPLOAD_TIMEOUT_SECONDS = 60;
-
-    private ImageUploadService() {
-    }
 
     /** Folder for item photos. */
     public static final String FOLDER_ITEMS = "items";

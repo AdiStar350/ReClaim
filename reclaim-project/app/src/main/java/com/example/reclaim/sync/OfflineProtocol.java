@@ -15,12 +15,16 @@ import com.example.reclaim.R;
 import com.example.reclaim.ui.report.ReportActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Offline dialog: leave, or write a report that sends later.
  * Shown when the device or the API is down. One dialog per outage.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OfflineProtocol {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -29,9 +33,6 @@ public final class OfflineProtocol {
     private static volatile Application application;
     private static volatile Activity currentActivity;
     private static volatile boolean outageAcknowledged;
-
-    private OfflineProtocol() {
-    }
 
     public static void attach(@NonNull Application app) {
         application = app;
@@ -65,6 +66,12 @@ public final class OfflineProtocol {
             @Override
             public void onActivityDestroyed(@NonNull Activity a) { }
         });
+    }
+
+    /** The screen in front, or {@code null} when the app is in the background. */
+    @Nullable
+    static Activity currentActivity() {
+        return currentActivity;
     }
 
     static void resetOutageAck() {

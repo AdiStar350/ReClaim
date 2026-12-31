@@ -95,4 +95,8 @@ dependencies {
 
     // WorkManager (background sync when connectivity returns)
     implementation(libs.work.runtime)
+
+    // Lombok (writes getters, setters, and constructors; not packed into the app)
+    compileOnly(libs.lombok)
+    annotationProcessor(libs.lombok)
 }

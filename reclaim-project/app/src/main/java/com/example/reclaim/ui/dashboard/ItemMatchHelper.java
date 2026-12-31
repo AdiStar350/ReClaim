@@ -2,22 +2,26 @@ package com.example.reclaim.ui.dashboard;
 
 import com.example.reclaim.model.Item;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
+
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Looks for found items that might match a lost report.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ItemMatchHelper {
 
     private static final int MAX_MATCHES_PER_LOST = 3;
-
-    private ItemMatchHelper() {
-    }
 
     public static List<MatchGroup> buildMatchGroups(List<Item> allItems,
                                                     List<Item> myLostItems,
@@ -108,18 +112,28 @@ public final class ItemMatchHelper {
         }
     }
 
+    /**
+     * How many whole words longer than 2 letters both titles share, ignoring case.
+     * The server's {@code TitleMatch} uses the same rule, so keep the two in step.
+     */
     private static int titleOverlapScore(String lostTitle, String foundTitle) {
-        if (lostTitle == null || foundTitle == null) {
-            return 0;
+        Set<String> shared = titleWords(lostTitle);
+        shared.retainAll(titleWords(foundTitle));
+        return shared.size();
+    }
+
+    private static Set<String> titleWords(String title) {
+        Set<String> words = new HashSet<>();
+        if (title == null) {
+            return words;
         }
-        String foundLower = foundTitle.toLowerCase(Locale.US);
-        int score = 0;
-        for (String word : lostTitle.toLowerCase(Locale.US).split("\\s+")) {
-            if (word.length() > 2 && foundLower.contains(word)) {
-                score++;
+        // Split on anything that is not a letter or digit, in any language.
+        for (String word : title.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{M}\\p{N}]+")) {
+            if (word.length() > 2) {
+                words.add(word);
             }
         }
-        return score;
+        return words;
     }
 
     private static double distanceKm(double userLat, double userLng, Item item) {
@@ -138,13 +152,9 @@ public final class ItemMatchHelper {
         return earthRadiusKm * c;
     }
 
+    @RequiredArgsConstructor
     public static final class MatchGroup {
         public final Item lostItem;
         public final List<Item> matches;
-
-        public MatchGroup(Item lostItem, List<Item> matches) {
-            this.lostItem = lostItem;
-            this.matches = matches;
-        }
     }
 }

@@ -5,16 +5,17 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * App-wide note that server data changed.
  * Screens should also reload in {@code onResume}.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AppDataRefresh {
 
     private static final MutableLiveData<Long> SIGNAL = new MutableLiveData<>();
-
-    private AppDataRefresh() {
-    }
 
     public static LiveData<Long> live() {
         return SIGNAL;

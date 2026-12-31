@@ -8,16 +8,17 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Checks if the device has internet, and watches for it coming back.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class NetworkMonitor {
 
     private static final String TAG = "NetworkMonitor";
     private static boolean registered;
-
-    private NetworkMonitor() {
-    }
 
     public static boolean isOnline(@NonNull Context context) {
         ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);

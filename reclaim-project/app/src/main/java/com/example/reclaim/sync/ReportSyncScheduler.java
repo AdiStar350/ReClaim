@@ -10,17 +10,18 @@ import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.concurrent.TimeUnit;
 
 /**
  * Queues unique work that runs only when the device is online.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ReportSyncScheduler {
 
     public static final String UNIQUE_WORK_NAME = "reclaim_pending_report_sync";
-
-    private ReportSyncScheduler() {
-    }
 
     public static void enqueue(@NonNull Context context) {
         enqueue(context, ExistingWorkPolicy.KEEP);

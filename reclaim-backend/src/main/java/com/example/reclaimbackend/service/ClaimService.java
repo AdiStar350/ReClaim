@@ -10,6 +10,7 @@ import com.example.reclaimbackend.model.User;
 import com.example.reclaimbackend.repository.ClaimRepository;
 import com.example.reclaimbackend.repository.ItemRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,16 +25,15 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ClaimService {
-
-    private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(ClaimService.class);
 
     private final ClaimRepository claimRepository;
     private final ItemRepository itemRepository;
     private final ItemService itemService;
     private final UserService userService;
     private final PushNotificationService pushNotificationService;
+    private final ReportCleanupService reportCleanupService;
 
     // ---
     // Submit claim
@@ -106,7 +106,7 @@ public class ClaimService {
         // Tell the owner about the claim.
         // A failed push does not undo the claim.
         try {
-            if (pushNotificationService != null && item.getOwnerId() != null) {
+            if (item.getOwnerId() != null) {
                 User owner = userService.getUserEntity(item.getOwnerId());
                 pushNotificationService.notifyClaimPending(owner, item, saved);
             }
@@ -140,6 +140,7 @@ public class ClaimService {
      * @throws ResponseStatusException 404 if the item is missing
      * @throws ResponseStatusException 403 if the reviewer is not the owner
      * @throws ResponseStatusException 400 if the claim is not pending
+     * @throws ResponseStatusException 409 if approving, and the item is closed or not a found report
      */
     @Transactional
     public Claim reviewClaim(String claimId, String newStatus, String reviewerId) {
@@ -171,8 +172,14 @@ public class ClaimService {
                     "Only the item owner can review claims on this item");
         }
 
-        // Save the new status
         boolean approved = "APPROVED".equalsIgnoreCase(newStatus);
+        if (approved && (!"FOUND".equalsIgnoreCase(item.getType())
+                || "CLOSED".equalsIgnoreCase(item.getStatus()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Only open found reports can be handed over");
+        }
+
+        // Save the new status
         claim.setStatus(newStatus.toUpperCase());
         claim.setClosureReason(approved
                 ? ClosureReasons.CLAIM_APPROVED
@@ -200,16 +207,20 @@ public class ClaimService {
             itemRepository.save(item);
 
             // This claim is already approved, so only the others are left
-            declinePendingClaims(item);
+            reportCleanupService.declinePendingClaims(item);
+            if (matchingLostReport != null) {
+                reportCleanupService.closePrivateReportsFor(matchingLostReport);
+            }
         }
 
-        notifyClaimantOfDecision(claim, item, approved);
+        reportCleanupService.notifyClaimant(claim, item, approved);
 
         return claim;
     }
 
     /**
-     * Closes a report for its owner and declines any claims still waiting on it.
+     * Closes a report for its owner, declines any claims still waiting on it,
+     * and closes private found reports aimed at it.
      *
      * @param itemId        the report
      * @param userId        the signed-in user
@@ -219,37 +230,9 @@ public class ClaimService {
     @Transactional
     public Item closeReport(String itemId, String userId, String closureReason) {
         Item closed = itemService.closeReport(itemId, userId, closureReason);
-        declinePendingClaims(closed);
+        reportCleanupService.declinePendingClaims(closed);
+        reportCleanupService.closePrivateReportsFor(closed);
         return closed;
-    }
-
-    /**
-     * Declines every claim still pending on an item and tells the claimants.
-     */
-    private void declinePendingClaims(Item item) {
-        for (Claim pending : claimRepository.findByItemIdAndStatus(item.getId(), "PENDING")) {
-            pending.setStatus("REJECTED");
-            pending.setClosureReason(ClosureReasons.CLAIM_DECLINED);
-            pending.setDecisionAcknowledged(false);
-            claimRepository.save(pending);
-            notifyClaimantOfDecision(pending, item, false);
-        }
-    }
-
-    /**
-     * Tells the claimant the decision. A failed push does not undo the review.
-     */
-    private void notifyClaimantOfDecision(Claim claim, Item item, boolean approved) {
-        try {
-            if (pushNotificationService == null || claim.getClaimantId() == null) {
-                return;
-            }
-            User claimant = userService.getUserEntity(claim.getClaimantId());
-            pushNotificationService.notifyClaimDecision(claimant, item, claim, approved);
-        } catch (Exception e) {
-            log.warn("Claim-decision notification failed for claim {}: {}",
-                    claim.getId(), e.getMessage());
-        }
     }
 
     /**
@@ -274,7 +257,7 @@ public class ClaimService {
 
     /**
      * Looks for the claimant's open lost report that looks like the same item.
-     * Same category, overlapping title. Best title overlap wins if several match.
+     * Same category and at least one shared word in the title. Best title overlap wins if several match.
      *
      * @param claimedItem the report that was just approved
      * @param claimantId  the user whose claim was approved
@@ -300,30 +283,13 @@ public class ClaimService {
                     && !claimedItem.getCategory().equalsIgnoreCase(candidate.getCategory())) {
                 continue;
             }
-            int score = titleOverlapScore(candidate.getTitle(), claimedItem.getTitle());
+            int score = TitleMatch.score(candidate.getTitle(), claimedItem.getTitle());
             if (score >= 1 && score > bestScore) {
                 best = candidate;
                 bestScore = score;
             }
         }
         return best;
-    }
-
-    /**
-     * How many longer words from {@code lostTitle} show up in {@code foundTitle}.
-     */
-    private int titleOverlapScore(String lostTitle, String foundTitle) {
-        if (lostTitle == null || foundTitle == null) {
-            return 0;
-        }
-        String foundLower = foundTitle.toLowerCase();
-        int score = 0;
-        for (String word : lostTitle.toLowerCase().split("\\s+")) {
-            if (word.length() > 2 && foundLower.contains(word)) {
-                score++;
-            }
-        }
-        return score;
     }
 
     // ---

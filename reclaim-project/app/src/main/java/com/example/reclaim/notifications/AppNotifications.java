@@ -17,12 +17,16 @@ import com.example.reclaim.ui.dashboard.DashboardActivity;
 import com.example.reclaim.ui.details.ItemDetailsActivity;
 import com.example.reclaim.ui.myitems.MyItemsActivity;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Channels and builders for matches, claims, and sync notices.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AppNotifications {
 
     private static final String TAG = "AppNotifications";
@@ -33,9 +37,6 @@ public final class AppNotifications {
 
     private static final AtomicInteger NOTIFICATION_ID =
             new AtomicInteger((int) (System.currentTimeMillis() % 10_000));
-
-    private AppNotifications() {
-    }
 
     /** Makes the channels. Fine to call more than once. */
     public static void createChannels(@NonNull Context context) {

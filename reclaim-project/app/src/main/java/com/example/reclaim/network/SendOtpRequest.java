@@ -2,10 +2,13 @@ package com.example.reclaim.network;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  * Body for {@code POST /api/auth/register/send-otp}.
  * Sign-up fields; the account is made after the code is checked.
  */
+@RequiredArgsConstructor
 public class SendOtpRequest {
 
     @SerializedName("email")
@@ -22,13 +25,4 @@ public class SendOtpRequest {
 
     @SerializedName("profilePictureUrl")
     private final String profilePictureUrl;
-
-    public SendOtpRequest(String email, String password, String name,
-                          String phoneNumber, String profilePictureUrl) {
-        this.email = email;
-        this.password = password;
-        this.name = name;
-        this.phoneNumber = phoneNumber;
-        this.profilePictureUrl = profilePictureUrl;
-    }
 }

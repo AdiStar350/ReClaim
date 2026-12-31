@@ -8,14 +8,15 @@ import androidx.annotation.StringRes;
 
 import com.example.reclaim.sync.NetworkMonitor;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Toasts about the connection.
  * Shown only when the API is up; otherwise the offline dialog is used.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ConnectionToasts {
-
-    private ConnectionToasts() {
-    }
 
     /** Toast only if the API is up. */
     public static void showIfOnline(@NonNull Context context, @StringRes int resId, int duration) {

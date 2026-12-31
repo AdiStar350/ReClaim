@@ -1,5 +1,6 @@
 package com.example.reclaimbackend.config;
 
+import com.example.reclaimbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,12 +17,14 @@ import java.util.Collections;
 
 /**
  * Reads the Bearer token on each request and, if it is good, sets the user id.
+ * A token stops working when its account is deleted or its password is reset.
  */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -31,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractTokenFromHeader(request);
 
-        if (token != null && jwtUtil.validateToken(token)) {
+        if (token != null && jwtUtil.validateToken(token) && isCurrent(token)) {
             String userId = jwtUtil.getUserIdFromToken(token);
 
             UsernamePasswordAuthenticationToken authentication =
@@ -45,6 +48,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /** True if the account still exists and the password was not reset since. */
+    private boolean isCurrent(String token) {
+        int version = jwtUtil.getTokenVersion(token);
+        return userRepository.findById(jwtUtil.getUserIdFromToken(token))
+                .map(user -> user.getTokenVersion() == version)
+                .orElse(false);
     }
 
     /**

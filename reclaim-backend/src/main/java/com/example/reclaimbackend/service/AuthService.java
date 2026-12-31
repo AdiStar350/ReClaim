@@ -6,9 +6,11 @@ import com.example.reclaimbackend.dto.LoginResponse;
 import com.example.reclaimbackend.dto.ResetPasswordRequest;
 import com.example.reclaimbackend.dto.SendOtpRequest;
 import com.example.reclaimbackend.dto.VerifyOtpRequest;
+import com.example.reclaimbackend.model.EmailChange;
 import com.example.reclaimbackend.model.PasswordResetToken;
 import com.example.reclaimbackend.model.PendingRegistration;
 import com.example.reclaimbackend.model.User;
+import com.example.reclaimbackend.repository.EmailChangeRepository;
 import com.example.reclaimbackend.repository.PasswordResetTokenRepository;
 import com.example.reclaimbackend.repository.PendingRegistrationRepository;
 import com.example.reclaimbackend.repository.UserRepository;
@@ -28,7 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Login, signup, and password reset.
+ * Login, signup, password reset, and email change.
  */
 @Service
 @Slf4j
@@ -38,6 +40,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PendingRegistrationRepository pendingRegistrationRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailChangeRepository emailChangeRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
@@ -79,7 +82,7 @@ public class AuthService {
         }
 
         // Make a token
-        String token = jwtUtil.generateToken(user.getId(), user.getEmail());
+        String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getTokenVersion());
 
         log.info("Login successful for user: {} (ID: {})",
                 user.getEmail(), user.getId());
@@ -211,7 +214,8 @@ public class AuthService {
         }
         pendingRegistrationRepository.delete(pending);
 
-        String token = jwtUtil.generateToken(savedUser.getId(), savedUser.getEmail());
+        String token = jwtUtil.generateToken(
+                savedUser.getId(), savedUser.getEmail(), savedUser.getTokenVersion());
         log.info("Registration finalized via OTP: {} (ID: {})",
                 savedUser.getEmail(), savedUser.getId());
 
@@ -299,7 +303,7 @@ public class AuthService {
     }
 
     /**
-     * Checks the reset token, then saves the new password.
+     * Checks the reset token, then saves the new password and ends older sessions.
      *
      * @param request email, reset token, and new password
      * @throws ResponseStatusException 400/410 if the token is bad or expired
@@ -328,11 +332,90 @@ public class AuthService {
                         HttpStatus.BAD_REQUEST, "Account no longer exists"));
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        // Signs out every device that used the old password.
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         passwordResetTokenRepository.delete(token);
 
         log.info("Password reset completed for {} (ID: {})",
                 user.getEmail(), user.getId());
+    }
+
+    // ---
+    // Email change
+    // ---
+
+    /**
+     * Sends a code to the new address. The account keeps its old email until
+     * the code is entered. Calling again sends a new code.
+     *
+     * @throws ResponseStatusException 409 if the email already has an account
+     */
+    public void startEmailChange(String userId, String requestedEmail) {
+        String email = Emails.normalize(requestedEmail);
+        requireEmailFree(email);
+
+        String code = generateOtp();
+        emailChangeRepository.save(EmailChange.builder()
+                .userId(userId)
+                .newEmail(email)
+                .otpHash(passwordEncoder.encode(code))
+                .attempts(0)
+                .expiresAt(Instant.now().plus(otpExpiryMinutes, ChronoUnit.MINUTES))
+                .build());
+        emailService.sendEmailChangeEmail(email, code);
+        log.info("Email change OTP issued for user {}", userId);
+    }
+
+    /**
+     * Checks the code, then saves the new email.
+     *
+     * @throws ResponseStatusException 400/410/429 if the code is bad, expired, or tried too often
+     * @throws ResponseStatusException 409 if someone else took the email meanwhile
+     */
+    public void verifyEmailChange(String userId, VerifyOtpRequest request) {
+        EmailChange change = emailChangeRepository.findById(userId)
+                .filter(waiting -> waiting.getNewEmail().equals(
+                        Emails.normalize(request.getEmail())))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "No email change waiting for this address"));
+
+        if (change.getExpiresAt() == null || change.getExpiresAt().isBefore(Instant.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.GONE, "Verification code expired. Please request a new one.");
+        }
+        if (change.getAttempts() >= otpMaxAttempts) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many incorrect attempts. Please request a new code.");
+        }
+        if (!passwordEncoder.matches(request.getCode(), change.getOtpHash())) {
+            change.setAttempts(change.getAttempts() + 1);
+            emailChangeRepository.save(change);
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Invalid verification code");
+        }
+
+        requireEmailFree(change.getNewEmail());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found"));
+        user.setEmail(change.getNewEmail());
+        try {
+            userRepository.save(user);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered");
+        }
+        emailChangeRepository.delete(change);
+        log.info("Email changed for user {}", userId);
+    }
+
+    private void requireEmailFree(String email) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered");
+        }
     }
 
     /** Makes a 6-digit code. */

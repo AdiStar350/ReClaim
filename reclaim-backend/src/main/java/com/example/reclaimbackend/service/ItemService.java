@@ -6,14 +6,14 @@ import com.example.reclaimbackend.repository.ClaimRepository;
 import com.example.reclaimbackend.repository.ItemRepository;
 import com.example.reclaimbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -33,9 +33,8 @@ import java.util.Set;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ItemService {
-
-    private static final Logger log = LoggerFactory.getLogger(ItemService.class);
 
     private final ItemRepository itemRepository;
     private final MongoTemplate mongoTemplate;
@@ -43,6 +42,8 @@ public class ItemService {
     private final PushNotificationService pushNotificationService;
     private final FirebaseStorageService firebaseStorageService;
     private final ClaimRepository claimRepository;
+    private final ReportCleanupService reportCleanupService;
+    private final TransactionTemplate transactionTemplate;
 
     /**
      * Feed for home and search. Hides closed reports and the viewer's own.
@@ -50,6 +51,11 @@ public class ItemService {
      */
     public List<Item> getAllItems(String viewerId) {
         List<Item> items = itemRepository.findAll();
+        return publicItemsFor(items, viewerId);
+    }
+
+    /** Keeps open, public reports that someone else filed. */
+    private List<Item> publicItemsFor(List<Item> items, String viewerId) {
         items.removeIf(item -> "CLOSED".equalsIgnoreCase(item.getStatus())
                 || isPrivateTargeted(item)
                 || (viewerId != null && viewerId.equals(item.getOwnerId())));
@@ -109,15 +115,14 @@ public class ItemService {
     }
 
     /**
-     * Items in one category.
+     * Items in one category. Hides the same reports as {@link #getAllItems}.
      *
      * @param category the category
+     * @param viewerId the signed-in user
      * @return matching items
      */
-    public List<Item> getItemsByCategory(String category) {
-        List<Item> items = itemRepository.findByCategory(category);
-        items.removeIf(ItemService::isPrivateTargeted);
-        return enrichWithOwners(items);
+    public List<Item> getItemsByCategory(String category, String viewerId) {
+        return publicItemsFor(itemRepository.findByCategory(category), viewerId);
     }
 
     /**
@@ -125,14 +130,19 @@ public class ItemService {
      *
      * @param item the item to save
      * @return the saved item
+     * @throws ResponseStatusException 400 if a field is missing or invalid
      */
     public Item createItem(Item item) {
         // Always a new item. A client-sent id would overwrite an existing report.
         item.setId(null);
         applyTargetedFoundRules(item);
+        ItemRules.check(item);
+        ItemRules.checkCategory(item.getCategory());
         item.setStatus("OPEN");
-        if (item.getReportedAt() == null) {
-            item.setReportedAt(Instant.now());
+        item.setClosureReason(null);
+        Instant now = Instant.now();
+        if (item.getReportedAt() == null || item.getReportedAt().isAfter(now)) {
+            item.setReportedAt(now);
         }
         Item saved = itemRepository.save(item);
         if (isPrivateTargeted(saved)) {
@@ -219,7 +229,7 @@ public class ItemService {
                         || candidate.getOwnerId().equals(newItem.getOwnerId())) {
                     continue;
                 }
-                if (titleOverlapScore(candidate.getTitle(), newItem.getTitle()) < 1) {
+                if (TitleMatch.score(candidate.getTitle(), newItem.getTitle()) < 1) {
                     continue;
                 }
                 // Checked last, so only a real match counts as "notified".
@@ -237,7 +247,8 @@ public class ItemService {
     }
 
     /**
-     * Removes an item and every claim on it. Only the owner can do this.
+     * Removes an item, its claims, and its photo. Only the owner can do this.
+     * Private found reports aimed at it are closed.
      *
      * @param id     the item
      * @param userId the signed-in user
@@ -250,13 +261,17 @@ public class ItemService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Not allowed to delete this item");
         }
-        // Claims first, so a failure in between never leaves claims without an item.
-        claimRepository.deleteByItemId(id);
-        itemRepository.deleteById(id);
+        transactionTemplate.executeWithoutResult(
+                status -> reportCleanupService.deleteReport(item));
+        firebaseStorageService.deleteUnusedImage(item.getImageUrl(), id);
     }
 
     /**
-     * Updates an item if the caller is the owner.
+     * Updates an open item if the caller is the owner.
+     *
+     * @throws ResponseStatusException 409 if it is closed, or if others are waiting
+     *                                 on it and the type would change
+     * @throws ResponseStatusException 400 if the result would not be a valid report
      */
     public Item updateItem(String id, String userId, Item updates) {
         Item item = itemRepository.findById(id)
@@ -266,6 +281,10 @@ public class ItemService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Not allowed to update this item");
         }
+        if ("CLOSED".equalsIgnoreCase(item.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "A closed report cannot be edited");
+        }
 
         if (updates.getTitle() != null) {
             item.setTitle(updates.getTitle());
@@ -274,21 +293,21 @@ public class ItemService {
             item.setDescription(updates.getDescription());
         }
         if (updates.getCategory() != null) {
+            // An unchanged older category is left alone.
+            if (!updates.getCategory().equals(item.getCategory())) {
+                ItemRules.checkCategory(updates.getCategory());
+            }
             item.setCategory(updates.getCategory());
         }
         if (updates.getLocation() != null) {
             item.setLocation(updates.getLocation());
         }
         if (updates.getType() != null) {
-            item.setType(updates.getType());
-        }
-        if (updates.getImageUrl() != null) {
-            String newUrl = updates.getImageUrl().isBlank() ? null : updates.getImageUrl().trim();
-            String previousUrl = item.getImageUrl();
-            if (!Objects.equals(blankToNull(previousUrl), newUrl)) {
-                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl, id);
+            String newType = ItemRules.normalizeType(updates.getType());
+            if (!newType.equalsIgnoreCase(item.getType())) {
+                requireTypeCanChange(item);
             }
-            item.setImageUrl(newUrl);
+            item.setType(newType);
         }
         if (updates.getVerificationQuestion() != null) {
             item.setVerificationQuestion(updates.getVerificationQuestion());
@@ -299,8 +318,40 @@ public class ItemService {
         if (updates.getLongitude() != null) {
             item.setLongitude(updates.getLongitude());
         }
+        ItemRules.check(item);
+
+        // After the checks, so a refused edit never deletes the old photo.
+        if (updates.getImageUrl() != null) {
+            String newUrl = updates.getImageUrl().isBlank() ? null : updates.getImageUrl().trim();
+            String previousUrl = item.getImageUrl();
+            if (!Objects.equals(blankToNull(previousUrl), newUrl)) {
+                firebaseStorageService.deleteReplacedImage(previousUrl, newUrl, id);
+            }
+            item.setImageUrl(newUrl);
+        }
 
         return itemRepository.save(item);
+    }
+
+    /**
+     * Lost and found cannot be swapped while someone else depends on the type.
+     */
+    private void requireTypeCanChange(Item item) {
+        if (isPrivateTargeted(item)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A private found report must stay a found report");
+        }
+        if (!claimRepository.findByItemIdAndStatus(item.getId(), "PENDING").isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Review the waiting claims before changing the type");
+        }
+        boolean hasPrivateReports = itemRepository
+                .findByTargetLostReportIdIn(List.of(item.getId())).stream()
+                .anyMatch(report -> "OPEN".equalsIgnoreCase(report.getStatus()));
+        if (hasPrivateReports) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Someone sent a found report for this lost item");
+        }
     }
 
     /**
@@ -373,23 +424,8 @@ public class ItemService {
         }
 
         matches.sort(Comparator.comparingInt(candidate ->
-                -titleOverlapScore(lostItem.getTitle(), candidate.getTitle())));
+                -TitleMatch.score(lostItem.getTitle(), candidate.getTitle())));
         return enrichWithOwners(matches);
-    }
-
-    private int titleOverlapScore(String lostTitle, String foundTitle) {
-        if (lostTitle == null || foundTitle == null) {
-            return 0;
-        }
-        String[] lostWords = lostTitle.toLowerCase().split("\\s+");
-        String foundLower = foundTitle.toLowerCase();
-        int score = 0;
-        for (String word : lostWords) {
-            if (word.length() > 2 && foundLower.contains(word)) {
-                score++;
-            }
-        }
-        return score;
     }
 
     /**

@@ -3,6 +3,7 @@ package com.example.reclaim.network;
 import com.example.reclaim.data.AppStateEvents;
 import com.example.reclaim.sync.BackendAvailability;
 import com.example.reclaim.sync.OfflineProtocol;
+import com.example.reclaim.sync.SessionGuard;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
@@ -16,9 +17,13 @@ import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Shared Retrofit setup and the API service.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RetrofitClient {
 
     /**
@@ -46,9 +51,6 @@ public final class RetrofitClient {
 
     /** Shared API service. */
     private static ReClaimApiService apiService;
-
-    // Not meant to be created
-    private RetrofitClient() { }
 
     /**
      * Shared {@link Retrofit}, built on first use.
@@ -153,6 +155,10 @@ public final class RetrofitClient {
                 OfflineProtocol.onBackendUnreachable();
             } else {
                 BackendAvailability.markReachable();
+                String authHeader = request.header("Authorization");
+                if (response.code() == 401 && authHeader != null) {
+                    SessionGuard.onUnauthorized(authHeader);
+                }
                 if (response.isSuccessful() && isDataMutation(request)) {
                     AppStateEvents.notifyMutation();
                 }

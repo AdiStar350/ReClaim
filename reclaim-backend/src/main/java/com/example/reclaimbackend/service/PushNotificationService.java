@@ -7,8 +7,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.AndroidConfig;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -21,9 +20,8 @@ import java.util.concurrent.CompletableFuture;
  * are skipped if Firebase is not set up.
  */
 @Service
+@Slf4j
 public class PushNotificationService {
-
-    private static final Logger log = LoggerFactory.getLogger(PushNotificationService.class);
 
     /** A new item that may match one of the user's reports. */
     public static final String TYPE_ITEM_MATCH = "ITEM_MATCH";

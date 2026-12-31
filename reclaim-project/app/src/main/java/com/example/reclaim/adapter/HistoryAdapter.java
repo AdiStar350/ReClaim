@@ -17,6 +17,9 @@ import com.bumptech.glide.Glide;
 import com.example.reclaim.R;
 import com.example.reclaim.databinding.ItemHistoryBinding;
 
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +27,7 @@ import java.util.List;
  * History of reports they posted and claims they sent.
  * Each row has a status.
  */
+@RequiredArgsConstructor
 public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryViewHolder> {
 
     public interface ContactClickListener {
@@ -31,6 +35,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
     }
 
     /** Status of a history row, and how the badge looks. */
+    @RequiredArgsConstructor
     public enum Status {
         OPEN(R.string.status_open,
                 R.color.status_open_bg, R.color.status_open_text),
@@ -46,15 +51,10 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
         @StringRes final int labelRes;
         @ColorRes final int bgColorRes;
         @ColorRes final int textColorRes;
-
-        Status(@StringRes int labelRes, @ColorRes int bgColorRes, @ColorRes int textColorRes) {
-            this.labelRes = labelRes;
-            this.bgColorRes = bgColorRes;
-            this.textColorRes = textColorRes;
-        }
     }
 
     /** One row: a report they made or a claim they sent. */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static class Entry {
         final String title;
         final String imageUrl;
@@ -78,26 +78,10 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
                      String claimId, boolean showContact) {
             this(title, imageUrl, roleLabelRes, status, 0, claimId, showContact);
         }
-
-        private Entry(String title, String imageUrl,
-                      @StringRes int roleLabelRes, Status status, @StringRes int reasonRes,
-                      String claimId, boolean showContact) {
-            this.title = title;
-            this.imageUrl = imageUrl;
-            this.roleLabelRes = roleLabelRes;
-            this.status = status;
-            this.reasonRes = reasonRes;
-            this.claimId = claimId;
-            this.showContact = showContact;
-        }
     }
 
     private final List<Entry> entries = new ArrayList<>();
     private final ContactClickListener contactClickListener;
-
-    public HistoryAdapter(ContactClickListener contactClickListener) {
-        this.contactClickListener = contactClickListener;
-    }
 
     public void submit(List<Entry> newEntries) {
         entries.clear();

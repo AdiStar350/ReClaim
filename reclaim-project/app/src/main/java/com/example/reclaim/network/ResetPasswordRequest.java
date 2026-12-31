@@ -2,9 +2,12 @@ package com.example.reclaim.network;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  * Body for {@code POST /api/auth/forgot-password/reset}.
  */
+@RequiredArgsConstructor
 public class ResetPasswordRequest {
 
     @SerializedName("email")
@@ -15,10 +18,4 @@ public class ResetPasswordRequest {
 
     @SerializedName("newPassword")
     private final String newPassword;
-
-    public ResetPasswordRequest(String email, String resetToken, String newPassword) {
-        this.email = email;
-        this.resetToken = resetToken;
-        this.newPassword = newPassword;
-    }
 }

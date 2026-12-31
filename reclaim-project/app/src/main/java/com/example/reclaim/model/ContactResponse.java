@@ -2,6 +2,9 @@ package com.example.reclaim.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.Getter;
+
+@Getter
 public class ContactResponse {
 
     @SerializedName("name")
@@ -12,16 +15,4 @@ public class ContactResponse {
 
     @SerializedName("phoneNumber")
     private String phoneNumber;
-
-    public String getName() {
-        return name;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public String getPhoneNumber() {
-        return phoneNumber;
-    }
 }

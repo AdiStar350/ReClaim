@@ -18,6 +18,7 @@ import com.example.reclaim.model.Item;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
+import com.example.reclaim.util.SystemBars;
 
 import android.widget.Toast;
 
@@ -47,6 +48,7 @@ public class ReportHistoryActivity extends AppCompatActivity {
 
         binding = ActivityReportHistoryBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        SystemBars.padBottom(binding.recyclerReportHistory);
 
         apiService = RetrofitClient.getApiService();
 
@@ -175,6 +177,8 @@ public class ReportHistoryActivity extends AppCompatActivity {
                 return R.string.closure_owner_not_found;
             case "claim approved":
                 return R.string.closure_claim_approved;
+            case "lost report closed":
+                return R.string.closure_lost_report_closed;
             default:
                 return 0;
         }

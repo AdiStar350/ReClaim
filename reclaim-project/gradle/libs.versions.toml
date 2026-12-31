@@ -18,6 +18,7 @@ googleServices = "4.4.2"
 firebaseBom = "33.7.0"
 room = "2.6.1"
 workManager = "2.9.1"
+lombok = "1.18.48"
 
 [libraries]
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -44,6 +45,7 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "workManager" }
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }

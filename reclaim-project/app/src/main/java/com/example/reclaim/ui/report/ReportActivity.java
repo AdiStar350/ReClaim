@@ -32,6 +32,7 @@ import com.example.reclaim.network.TokenManager;
 import com.example.reclaim.storage.ImageUploadService;
 import com.example.reclaim.sync.NetworkMonitor;
 import com.example.reclaim.util.ConnectionToasts;
+import com.example.reclaim.util.SystemBars;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
@@ -178,6 +179,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
 
         binding = ActivityReportBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        SystemBars.padBottom(binding.getRoot());
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         apiService = RetrofitClient.getApiService();
@@ -243,6 +245,12 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
             binding.chipTypeFound.setChecked(true);
         }
         updateVerificationVisibility();
+
+        if (!TextUtils.isEmpty(item.getTargetLostReportId())) {
+            // A private found report cannot become a lost one.
+            lockFoundType = true;
+            binding.chipTypeLost.setEnabled(false);
+        }
 
         existingImageUrl = item.getImageUrl();
 
@@ -997,6 +1005,15 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                     notifyTargetedFoundSubmitted();
                     finish();
                 } else {
+                    if (response.code() == 401) {
+                        onSessionEnded(item);
+                        return;
+                    }
+                    if (response.code() == 409 && editingItemId != null) {
+                        Toast.makeText(ReportActivity.this,
+                                R.string.msg_report_edit_conflict, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     if (editingItemId == null
                             && !NetworkMonitor.isBackendAvailable(ReportActivity.this)) {
                         uploadExecutor.execute(() -> {
@@ -1046,6 +1063,37 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                 setSubmitting(false);
                 ConnectionToasts.showIfOnline(ReportActivity.this,
                         R.string.msg_report_failed, Toast.LENGTH_SHORT);
+            }
+        });
+    }
+
+    /**
+     * The sign-in is no longer valid. A new report is kept and sent after the next
+     * sign-in; the screen behind this one then asks the user to sign in.
+     */
+    private void onSessionEnded(@NonNull Item item) {
+        if (editingItemId != null) {
+            Toast.makeText(this, R.string.msg_session_expired, Toast.LENGTH_LONG).show();
+            return;
+        }
+        setSubmitting(true);
+        uploadExecutor.execute(() -> {
+            try {
+                PendingReportStore.enqueue(getApplicationContext(), item, selectedImageUri,
+                        TokenManager.getUserId(this));
+                runOnUiThread(() -> {
+                    Toast.makeText(getApplicationContext(),
+                            R.string.msg_report_saved_sign_in, Toast.LENGTH_LONG).show();
+                    notifyTargetedFoundSubmitted();
+                    finish();
+                });
+            } catch (IOException e) {
+                Log.e(TAG, "Could not save report after the session ended", e);
+                runOnUiThread(() -> {
+                    setSubmitting(false);
+                    Toast.makeText(this,
+                            R.string.msg_report_failed, Toast.LENGTH_SHORT).show();
+                });
             }
         });
     }

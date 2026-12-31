@@ -165,6 +165,22 @@ public interface ReClaimApiService {
             @Body UpdateProfileRequest request);
 
     /**
+     * Sends a code to the new email. The old email stays until it is entered.
+     */
+    @POST("api/users/me/email/send-otp")
+    Call<Void> sendEmailChangeOtp(
+            @Header("Authorization") String authHeader,
+            @Body ChangeEmailRequest request);
+
+    /**
+     * Checks the code and saves the new email.
+     */
+    @POST("api/users/me/email/verify-otp")
+    Call<com.example.reclaim.model.User> verifyEmailChangeOtp(
+            @Header("Authorization") String authHeader,
+            @Body VerifyOtpRequest request);
+
+    /**
      * Saves this device's push token.
      */
     @PUT("api/users/me/fcm-token")

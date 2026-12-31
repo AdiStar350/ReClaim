@@ -4,8 +4,7 @@ import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import jakarta.annotation.PostConstruct;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
 
 import java.io.FileInputStream;
@@ -17,9 +16,8 @@ import java.io.IOException;
  * If neither is set, the app still starts and pushes are skipped.
  */
 @Configuration
+@Slf4j
 public class FirebaseAdminConfig {
-
-    private static final Logger log = LoggerFactory.getLogger(FirebaseAdminConfig.class);
 
     @PostConstruct
     public void initialize() {

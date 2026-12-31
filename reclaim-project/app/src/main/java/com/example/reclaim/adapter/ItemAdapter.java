@@ -13,15 +13,19 @@ import com.example.reclaim.R;
 import com.example.reclaim.databinding.ItemCardBinding;
 import com.example.reclaim.model.Item;
 
-import java.util.ArrayList;
+import lombok.RequiredArgsConstructor;
+
 import java.util.List;
 
 /**
  * Shows a list of {@link Item} cards.
  */
+@RequiredArgsConstructor
 public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder> {
 
+    @NonNull
     private final List<Item> items;
+    @NonNull
     private final OnItemClickListener listener;
 
     /**
@@ -34,17 +38,6 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
          * @param item the item
          */
         void onItemClick(@NonNull Item item);
-    }
-
-    /**
-     * Builds an adapter from a list and a click listener.
-     *
-     * @param items    items to show
-     * @param listener called when a card is tapped
-     */
-    public ItemAdapter(@NonNull List<Item> items, @NonNull OnItemClickListener listener) {
-        this.items = items;
-        this.listener = listener;
     }
 
     @NonNull

@@ -14,6 +14,8 @@ import com.example.reclaim.R;
 import com.example.reclaim.databinding.ItemPendingClaimBinding;
 import com.example.reclaim.model.PendingClaimResponse;
 
+import lombok.RequiredArgsConstructor;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +23,7 @@ import java.util.List;
 /**
  * Cards for claims waiting on the item owner's review.
  */
+@RequiredArgsConstructor
 public class PendingClaimAdapter extends RecyclerView.Adapter<PendingClaimAdapter.ViewHolder> {
 
     public interface ReviewListener {
@@ -33,10 +36,6 @@ public class PendingClaimAdapter extends RecyclerView.Adapter<PendingClaimAdapte
     private final ReviewListener listener;
     @Nullable
     private String busyClaimId;
-
-    public PendingClaimAdapter(ReviewListener listener) {
-        this.listener = listener;
-    }
 
     public void updateClaims(List<PendingClaimResponse> newClaims) {
         claims.clear();

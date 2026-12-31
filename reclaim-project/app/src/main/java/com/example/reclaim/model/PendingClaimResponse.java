@@ -2,6 +2,9 @@ package com.example.reclaim.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.Getter;
+
+@Getter
 public class PendingClaimResponse {
 
     @SerializedName("claimId")
@@ -30,40 +33,4 @@ public class PendingClaimResponse {
 
     @SerializedName("verificationQuestion")
     private String verificationQuestion;
-
-    public String getClaimId() {
-        return claimId;
-    }
-
-    public String getItemId() {
-        return itemId;
-    }
-
-    public String getItemTitle() {
-        return itemTitle;
-    }
-
-    public String getItemImageUrl() {
-        return itemImageUrl;
-    }
-
-    public String getClaimantId() {
-        return claimantId;
-    }
-
-    public String getClaimantName() {
-        return claimantName;
-    }
-
-    public String getValidationAnswer() {
-        return validationAnswer;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public String getVerificationQuestion() {
-        return verificationQuestion;
-    }
 }

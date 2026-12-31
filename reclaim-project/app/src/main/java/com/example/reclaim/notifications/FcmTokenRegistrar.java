@@ -14,16 +14,17 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Sends this device's push token to the backend.
  * Fine to call on every start. Skips if not signed in.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FcmTokenRegistrar {
 
     private static final String TAG = "FcmTokenRegistrar";
-
-    private FcmTokenRegistrar() {
-    }
 
     public static void register(@NonNull Context context) {
         Context app = context.getApplicationContext();

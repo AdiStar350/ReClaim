@@ -1,19 +1,18 @@
 package com.example.reclaim.sync;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
 /**
  * Whether the API last answered.
  * The device can have internet while the server is down.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class BackendAvailability {
 
+    @Getter
     private static volatile boolean reachable = true;
-
-    private BackendAvailability() {
-    }
-
-    public static boolean isReachable() {
-        return reachable;
-    }
 
     public static void markReachable() {
         reachable = true;

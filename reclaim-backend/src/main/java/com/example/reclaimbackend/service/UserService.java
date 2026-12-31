@@ -2,17 +2,20 @@ package com.example.reclaimbackend.service;
 
 import com.example.reclaimbackend.dto.UpdateProfileRequest;
 import com.example.reclaimbackend.dto.UserResponse;
+import com.example.reclaimbackend.model.Item;
 import com.example.reclaimbackend.model.User;
 import com.example.reclaimbackend.repository.ClaimRepository;
+import com.example.reclaimbackend.repository.EmailChangeRepository;
 import com.example.reclaimbackend.repository.ItemRepository;
 import com.example.reclaimbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -27,6 +30,9 @@ public class UserService {
     private final ClaimRepository claimRepository;
     private final PasswordEncoder passwordEncoder;
     private final FirebaseStorageService firebaseStorageService;
+    private final EmailChangeRepository emailChangeRepository;
+    private final ReportCleanupService reportCleanupService;
+    private final TransactionTemplate transactionTemplate;
 
     public UserResponse getProfile(String userId) {
         User user = userRepository.findById(userId)
@@ -35,6 +41,10 @@ public class UserService {
         return toResponse(user);
     }
 
+    /**
+     * Saves name, phone, and photo. The email changes only through a code,
+     * see {@link AuthService#verifyEmailChange}.
+     */
     public UserResponse updateProfile(String userId, UpdateProfileRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -43,11 +53,9 @@ public class UserService {
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
             String email = Emails.normalize(request.getEmail());
             if (!email.equalsIgnoreCase(user.getEmail())) {
-                if (userRepository.existsByEmailIgnoreCase(email)) {
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT, "Email is already registered");
-                }
-                user.setEmail(email);
+                // A new address must be proven with a code first.
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Use /api/users/me/email/send-otp to change the email");
             }
         }
 
@@ -69,12 +77,7 @@ public class UserService {
             user.setProfilePictureUrl(newUrl);
         }
 
-        try {
-            return toResponse(userRepository.save(user));
-        } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Email is already registered");
-        }
+        return toResponse(userRepository.save(user));
     }
 
     public User getUserEntity(String userId) {
@@ -101,7 +104,8 @@ public class UserService {
 
     /**
      * Deletes the user after checking name and password.
-     * Also removes their items and claims.
+     * Also removes their items, claims, and photos, and closes private found
+     * reports aimed at their lost items.
      */
     public void deleteAccount(String userId, String name, String password) {
         User user = getUserEntity(userId);
@@ -115,12 +119,18 @@ public class UserService {
                     HttpStatus.FORBIDDEN, "Incorrect password");
         }
 
-        itemRepository.findByOwnerId(userId).forEach(item ->
-                claimRepository.findByItemId(item.getId())
-                        .forEach(claimRepository::delete));
-        itemRepository.findByOwnerId(userId).forEach(itemRepository::delete);
-        claimRepository.findByClaimantId(userId).forEach(claimRepository::delete);
-        userRepository.delete(user);
+        List<Item> items = itemRepository.findByOwnerId(userId);
+        transactionTemplate.executeWithoutResult(status -> {
+            items.forEach(reportCleanupService::deleteReport);
+            claimRepository.findByClaimantId(userId).forEach(claimRepository::delete);
+            emailChangeRepository.deleteById(userId);
+            userRepository.delete(user);
+        });
+
+        // Photos last: a deleted file cannot be brought back if the rest fails.
+        items.forEach(item ->
+                firebaseStorageService.deleteUnusedImage(item.getImageUrl(), item.getId()));
+        firebaseStorageService.deleteUnusedImage(user.getProfilePictureUrl(), userId);
     }
 
     private UserResponse toResponse(User user) {

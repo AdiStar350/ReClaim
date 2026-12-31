@@ -6,13 +6,14 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Reads the user id from a token. The server checks the signature.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JwtHelper {
-
-    private JwtHelper() {
-    }
 
     @Nullable
     public static String getUserId(@Nullable String token) {

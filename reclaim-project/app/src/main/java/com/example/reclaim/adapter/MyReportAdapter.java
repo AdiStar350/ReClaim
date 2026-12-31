@@ -13,12 +13,15 @@ import com.example.reclaim.R;
 import com.example.reclaim.databinding.ItemMyReportBinding;
 import com.example.reclaim.model.Item;
 
+import lombok.RequiredArgsConstructor;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The user's own reports, with close, edit and delete.
  */
+@RequiredArgsConstructor
 public class MyReportAdapter extends RecyclerView.Adapter<MyReportAdapter.ViewHolder> {
 
     public interface Listener {
@@ -30,11 +33,8 @@ public class MyReportAdapter extends RecyclerView.Adapter<MyReportAdapter.ViewHo
     }
 
     private final List<Item> items = new ArrayList<>();
+    @NonNull
     private final Listener listener;
-
-    public MyReportAdapter(@NonNull Listener listener) {
-        this.listener = listener;
-    }
 
     public void updateItems(@NonNull List<Item> newItems) {
         items.clear();

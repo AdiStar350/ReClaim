@@ -8,8 +8,7 @@ import com.google.cloud.storage.Bucket;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.cloud.StorageClient;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -28,13 +27,12 @@ import java.util.regex.Pattern;
 
 /**
  * Deletes ReClaim images from storage. The app cannot delete them itself,
- * so this runs before the new URL is saved.
+ * so this runs when a photo is replaced or its report or account is deleted.
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class FirebaseStorageService {
-
-    private static final Logger log = LoggerFactory.getLogger(FirebaseStorageService.class);
 
     static final String PRIMARY_BUCKET = "reclaim-5b4fd.firebasestorage.app";
     static final String LEGACY_BUCKET = "reclaim-5b4fd.appspot.com";
@@ -60,6 +58,21 @@ public class FirebaseStorageService {
             return;
         }
         deleteStoredImage(previous, recordId);
+    }
+
+    /**
+     * Deletes the photo of a record that was just removed. The record is already
+     * gone, so a failure is only logged.
+     *
+     * @param recordId the item or user that was deleted
+     */
+    public void deleteUnusedImage(String url, String recordId) {
+        try {
+            deleteStoredImage(url, recordId);
+        } catch (Exception e) {
+            log.warn("Could not delete the photo of removed record {}: {}",
+                    recordId, e.getMessage());
+        }
     }
 
     private void deleteStoredImage(String downloadUrl, String recordId) {
@@ -91,7 +104,7 @@ public class FirebaseStorageService {
         for (String bucketName : candidateBuckets(location.bucket)) {
             try {
                 if (deleteFromBucket(bucketName, location.objectPath)) {
-                    log.info("Deleted replaced Storage object gs://{}/{}",
+                    log.info("Deleted Storage object gs://{}/{}",
                             bucketName, location.objectPath);
                     return;
                 }

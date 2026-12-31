@@ -23,6 +23,8 @@ import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRe
 import com.google.android.libraries.places.api.net.PlacesClient;
 import com.google.android.libraries.places.api.net.PlacesStatusCodes;
 
+import lombok.Getter;
+
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,7 @@ public class PlacesAutocompleteAdapter extends ArrayAdapter<String> {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicInteger requestGeneration = new AtomicInteger();
     private List<AutocompletePrediction> predictions = new ArrayList<>();
+    @Getter
     private AutocompleteSessionToken sessionToken = AutocompleteSessionToken.newInstance();
     @Nullable
     private WeakReference<AutoCompleteTextView> fieldRef;
@@ -64,10 +67,6 @@ public class PlacesAutocompleteAdapter extends ArrayAdapter<String> {
     }
 
     @NonNull
-    public AutocompleteSessionToken getSessionToken() {
-        return sessionToken;
-    }
-
     /** Call after a place is picked. */
     public void resetSessionToken() {
         sessionToken = AutocompleteSessionToken.newInstance();

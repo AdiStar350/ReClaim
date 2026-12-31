@@ -25,13 +25,14 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Shows another person's name, email, and phone.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ContactInfoDialog {
-
-    private ContactInfoDialog() {
-    }
 
     public static void show(@NonNull Context context, @Nullable ContactResponse contact) {
         show(context, contact, null, null, R.string.contact_info_title);

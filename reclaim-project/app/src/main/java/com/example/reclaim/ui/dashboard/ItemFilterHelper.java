@@ -2,6 +2,9 @@ package com.example.reclaim.ui.dashboard;
 
 import com.example.reclaim.model.Item;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -11,6 +14,7 @@ import java.util.Locale;
 /**
  * Filters the item list by category, type, search, and sort.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ItemFilterHelper {
 
     public enum TypeFilter {
@@ -27,9 +31,6 @@ public final class ItemFilterHelper {
 
     public enum LocationSort {
         NONE, NEARER, FARTHER
-    }
-
-    private ItemFilterHelper() {
     }
 
     public static List<Item> apply(

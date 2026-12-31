@@ -7,11 +7,14 @@ import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 
 import com.example.reclaim.R;
 import com.example.reclaim.databinding.ActivityVerifyOtpBinding;
+import com.example.reclaim.model.User;
+import com.example.reclaim.network.ChangeEmailRequest;
 import com.example.reclaim.network.ForgotPasswordRequest;
 import com.example.reclaim.network.LoginResponse;
 import com.example.reclaim.network.ReClaimApiService;
@@ -28,7 +31,8 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Sign-up step 2: enter the email code. On success, the account is created and home opens.
+ * Enter a code sent by email. Used for sign-up (creates the account and opens home),
+ * password reset (goes on to {@link ResetPasswordActivity}), and a new profile email.
  */
 public class VerifyOtpActivity extends AppCompatActivity {
 
@@ -36,6 +40,7 @@ public class VerifyOtpActivity extends AppCompatActivity {
     public static final String EXTRA_MODE = "extra_mode";
     public static final String MODE_REGISTER = "register";
     public static final String MODE_RESET = "reset";
+    public static final String MODE_EMAIL_CHANGE = "email_change";
 
     private ActivityVerifyOtpBinding binding;
     private ReClaimApiService apiService;
@@ -67,7 +72,7 @@ public class VerifyOtpActivity extends AppCompatActivity {
         boolean isReset = MODE_RESET.equals(mode);
         int subtitleRes = isReset ? R.string.verify_subtitle_reset : R.string.verify_subtitle;
         binding.textVerifySubtitle.setText(getString(subtitleRes, email));
-        binding.btnVerify.setText(isReset ? R.string.btn_continue : R.string.btn_verify);
+        binding.btnVerify.setText(verifyButtonText());
 
         binding.toolbarVerify.setNavigationOnClickListener(
                 v -> getOnBackPressedDispatcher().onBackPressed());
@@ -89,6 +94,8 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
         if (MODE_RESET.equals(mode)) {
             verifyResetCode(code);
+        } else if (MODE_EMAIL_CHANGE.equals(mode)) {
+            verifyNewEmail(code);
         } else {
             verifyRegistrationCode(code);
         }
@@ -158,9 +165,44 @@ public class VerifyOtpActivity extends AppCompatActivity {
                 });
     }
 
+    private void verifyNewEmail(String code) {
+        String authHeader = TokenManager.getAuthHeader(this);
+        if (authHeader == null) {
+            finish();
+            return;
+        }
+        setLoading(true);
+        apiService.verifyEmailChangeOtp(authHeader, new VerifyOtpRequest(email, code))
+                .enqueue(new Callback<User>() {
+                    @Override
+                    public void onResponse(@NonNull Call<User> call,
+                                           @NonNull Response<User> response) {
+                        setLoading(false);
+                        if (response.isSuccessful()) {
+                            Toast.makeText(VerifyOtpActivity.this,
+                                    R.string.msg_email_updated, Toast.LENGTH_SHORT).show();
+                            finish();
+                        } else {
+                            handleVerifyError(response.code());
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<User> call, @NonNull Throwable t) {
+                        setLoading(false);
+                        ConnectionToasts.showIfOnline(VerifyOtpActivity.this,
+                                getString(R.string.msg_network_error, t.getLocalizedMessage()),
+                                Toast.LENGTH_LONG);
+                    }
+                });
+    }
+
     private void handleVerifyError(int statusCode) {
         int messageRes;
         switch (statusCode) {
+            case 409:
+                messageRes = R.string.msg_email_taken;
+                break;
             case 410:
                 messageRes = R.string.msg_otp_expired;
                 break;
@@ -176,6 +218,11 @@ public class VerifyOtpActivity extends AppCompatActivity {
     }
 
     private void resendCode() {
+        String authHeader = TokenManager.getAuthHeader(this);
+        if (MODE_EMAIL_CHANGE.equals(mode) && authHeader == null) {
+            finish();
+            return;
+        }
         setLoading(true);
         Callback<Void> callback = new Callback<Void>() {
             @Override
@@ -204,6 +251,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
         if (MODE_RESET.equals(mode)) {
             apiService.sendPasswordResetOtp(new ForgotPasswordRequest(email)).enqueue(callback);
+        } else if (MODE_EMAIL_CHANGE.equals(mode)) {
+            apiService.sendEmailChangeOtp(authHeader, new ChangeEmailRequest(email))
+                    .enqueue(callback);
         } else {
             apiService.resendRegistrationOtp(new ResendOtpRequest(email)).enqueue(callback);
         }
@@ -214,8 +264,15 @@ public class VerifyOtpActivity extends AppCompatActivity {
         binding.btnVerify.setEnabled(!loading);
         binding.btnResendCode.setEnabled(!loading);
         binding.editOtp.setEnabled(!loading);
-        int idleText = MODE_RESET.equals(mode) ? R.string.btn_continue : R.string.btn_verify;
-        binding.btnVerify.setText(loading ? getString(R.string.btn_please_wait) : getString(idleText));
+        binding.btnVerify.setText(loading ? R.string.btn_please_wait : verifyButtonText());
+    }
+
+    @StringRes
+    private int verifyButtonText() {
+        if (MODE_RESET.equals(mode)) {
+            return R.string.btn_continue;
+        }
+        return MODE_EMAIL_CHANGE.equals(mode) ? R.string.btn_confirm_email : R.string.btn_verify;
     }
 
     private void navigateToDashboard() {

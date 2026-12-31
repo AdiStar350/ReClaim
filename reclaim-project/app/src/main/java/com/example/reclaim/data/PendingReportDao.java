@@ -13,9 +13,6 @@ public interface PendingReportDao {
     @Insert
     long insert(PendingReportEntity entity);
 
-    @Query("SELECT * FROM pending_reports ORDER BY createdAtEpochMs ASC")
-    List<PendingReportEntity> getAll();
-
     @Query("SELECT * FROM pending_reports WHERE userId = :userId ORDER BY createdAtEpochMs ASC")
     List<PendingReportEntity> getByUserId(String userId);
 
@@ -31,9 +28,6 @@ public interface PendingReportDao {
 
     @Delete
     void delete(PendingReportEntity entity);
-
-    @Query("SELECT COUNT(*) FROM pending_reports")
-    int count();
 
     @Query("SELECT COUNT(*) FROM pending_reports WHERE userId = :userId")
     int countForUser(String userId);

@@ -11,6 +11,9 @@ import com.example.reclaim.model.Item;
 import com.example.reclaim.network.TokenManager;
 import com.example.reclaim.sync.ReportSyncScheduler;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -24,14 +27,12 @@ import java.util.concurrent.Executors;
 /**
  * Saves unsynced reports and copies photos into app storage.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PendingReportStore {
 
     private static final String TAG = "PendingReportStore";
     private static final String IMAGE_DIR = "pending_reports";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
-
-    private PendingReportStore() {
-    }
 
     /**
      * Saves a report for later send.

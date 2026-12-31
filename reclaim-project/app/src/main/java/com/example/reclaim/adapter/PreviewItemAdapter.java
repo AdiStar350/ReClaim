@@ -12,12 +12,15 @@ import com.example.reclaim.R;
 import com.example.reclaim.databinding.ItemCardPreviewBinding;
 import com.example.reclaim.model.Item;
 
+import lombok.RequiredArgsConstructor;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Small cards for the home preview rows.
  */
+@RequiredArgsConstructor
 public class PreviewItemAdapter extends RecyclerView.Adapter<PreviewItemAdapter.ViewHolder> {
 
     public interface OnItemClickListener {
@@ -25,11 +28,8 @@ public class PreviewItemAdapter extends RecyclerView.Adapter<PreviewItemAdapter.
     }
 
     private final List<Item> items = new ArrayList<>();
+    @NonNull
     private final OnItemClickListener listener;
-
-    public PreviewItemAdapter(@NonNull OnItemClickListener listener) {
-        this.listener = listener;
-    }
 
     public void updateItems(@NonNull List<Item> newItems) {
         items.clear();

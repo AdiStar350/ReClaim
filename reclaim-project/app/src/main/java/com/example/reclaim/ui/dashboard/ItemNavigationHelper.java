@@ -6,13 +6,14 @@ import android.content.Intent;
 import com.example.reclaim.model.Item;
 import com.example.reclaim.ui.details.ItemDetailsActivity;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Opens the item details screen.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ItemNavigationHelper {
-
-    private ItemNavigationHelper() {
-    }
 
     public static Intent createDetailsIntent(Context context, Item item) {
         Intent intent = new Intent(context, ItemDetailsActivity.class);

@@ -36,15 +36,17 @@ public class JwtUtil {
      *
      * @param userId the user id (subject)
      * @param email  the user's email
+     * @param tokenVersion the user's current token version
      * @return the token
      */
-    public String generateToken(String userId, String email) {
+    public String generateToken(String userId, String email, int tokenVersion) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
                 .subject(userId)
                 .claim("email", email)
+                .claim("ver", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)
@@ -59,6 +61,17 @@ public class JwtUtil {
      */
     public String getUserIdFromToken(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    /**
+     * Reads the token version. Tokens made before versions existed count as 0.
+     *
+     * @param token the token
+     * @return the version
+     */
+    public int getTokenVersion(String token) {
+        Integer version = parseClaims(token).get("ver", Integer.class);
+        return version != null ? version : 0;
     }
 
     /**

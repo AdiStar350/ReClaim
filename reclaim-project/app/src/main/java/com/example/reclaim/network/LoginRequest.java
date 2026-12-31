@@ -2,9 +2,14 @@ package com.example.reclaim.network;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /**
  * Body for {@code POST /api/auth/login}.
  */
+@Getter
+@RequiredArgsConstructor
 public class LoginRequest {
 
     @SerializedName("email")
@@ -12,23 +17,4 @@ public class LoginRequest {
 
     @SerializedName("password")
     private final String password;
-
-    /**
-     * Email and password.
-     *
-     * @param email    email
-     * @param password password
-     */
-    public LoginRequest(String email, String password) {
-        this.email = email;
-        this.password = password;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public String getPassword() {
-        return password;
-    }
 }

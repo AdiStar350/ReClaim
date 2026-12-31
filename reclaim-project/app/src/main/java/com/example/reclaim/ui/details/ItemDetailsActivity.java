@@ -26,6 +26,7 @@ import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
 import com.example.reclaim.ui.report.ReportActivity;
 import com.example.reclaim.util.ConnectionToasts;
+import com.example.reclaim.util.SystemBars;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -88,6 +89,8 @@ public class ItemDetailsActivity extends AppCompatActivity {
 
         binding = ActivityItemDetailsBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        SystemBars.padBottom(binding.nestedScrollContent);
+        SystemBars.padBottom(binding.bottomClaimContainer);
 
         apiService = RetrofitClient.getApiService();
 

@@ -33,7 +33,7 @@ public class Claim {
     /** Answer to the reporter's question. Only the claimant and reporter see it. */
     private String validationAnswer;
 
-    /** "Pending", "Approved", or "Rejected". */
+    /** "PENDING", "APPROVED", or "REJECTED". */
     private String status;
 
     /**

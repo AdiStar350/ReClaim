@@ -1,11 +1,13 @@
 package com.example.reclaim.ui.profile;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.Patterns;
 import android.view.View;
 import android.widget.Toast;
 
@@ -22,11 +24,13 @@ import com.example.reclaim.R;
 import com.example.reclaim.util.ConnectionToasts;
 import com.example.reclaim.databinding.ActivityEditProfileBinding;
 import com.example.reclaim.model.User;
+import com.example.reclaim.network.ChangeEmailRequest;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
 import com.example.reclaim.network.UpdateProfileRequest;
 import com.example.reclaim.storage.ImageUploadService;
+import com.example.reclaim.ui.auth.VerifyOtpActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -40,7 +44,7 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Edit name, email, phone, and photo.
+ * Edit name, email, phone, and photo. A new email is saved only after its code is entered.
  */
 public class EditProfileActivity extends AppCompatActivity {
 
@@ -212,6 +216,12 @@ public class EditProfileActivity extends AppCompatActivity {
         }
         binding.inputLayoutName.setError(null);
 
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            binding.inputLayoutEmail.setError(getString(R.string.msg_enter_valid_email));
+            return;
+        }
+        binding.inputLayoutEmail.setError(null);
+
         String authHeader = TokenManager.getAuthHeader(this);
         if (authHeader == null) {
             return;
@@ -264,18 +274,27 @@ public class EditProfileActivity extends AppCompatActivity {
     private void submitProfile(@NonNull String authHeader, @NonNull String name,
                                @NonNull String email, @NonNull String phone,
                                @Nullable String profilePictureUrl) {
-        UpdateProfileRequest request =
-                new UpdateProfileRequest(name, email, phone, profilePictureUrl);
+        // The server refuses a new email here; it goes through the code screen below.
+        UpdateProfileRequest request = new UpdateProfileRequest(
+                name, currentUser.getEmail(), phone, profilePictureUrl);
         apiService.updateCurrentUser(authHeader, request).enqueue(new Callback<User>() {
             @Override
             public void onResponse(@NonNull Call<User> call, @NonNull Response<User> response) {
-                setSaving(false);
                 if (response.isSuccessful() && response.body() != null) {
+                    currentUser = response.body();
+                    existingProfilePictureUrl = currentUser.getProfilePictureUrl();
+                    selectedImageUri = null;
+                    setResult(RESULT_OK);
+                    if (!email.equalsIgnoreCase(currentUser.getEmail())) {
+                        sendEmailCode(authHeader, email);
+                        return;
+                    }
+                    setSaving(false);
                     Toast.makeText(EditProfileActivity.this,
                             R.string.msg_profile_updated, Toast.LENGTH_SHORT).show();
-                    setResult(RESULT_OK);
                     finish();
                 } else {
+                    setSaving(false);
                     Toast.makeText(EditProfileActivity.this,
                             R.string.msg_profile_update_failed, Toast.LENGTH_SHORT).show();
                 }
@@ -288,6 +307,45 @@ public class EditProfileActivity extends AppCompatActivity {
                         R.string.msg_profile_update_failed, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /**
+     * Emails a code to the new address, then opens the screen to enter it.
+     * The other changes are already saved at this point.
+     */
+    private void sendEmailCode(@NonNull String authHeader, @NonNull String newEmail) {
+        apiService.sendEmailChangeOtp(authHeader, new ChangeEmailRequest(newEmail))
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(@NonNull Call<Void> call,
+                                           @NonNull Response<Void> response) {
+                        setSaving(false);
+                        if (response.isSuccessful()) {
+                            Toast.makeText(EditProfileActivity.this,
+                                    R.string.msg_otp_sent, Toast.LENGTH_SHORT).show();
+                            Intent intent = new Intent(EditProfileActivity.this,
+                                    VerifyOtpActivity.class);
+                            intent.putExtra(VerifyOtpActivity.EXTRA_EMAIL, newEmail);
+                            intent.putExtra(VerifyOtpActivity.EXTRA_MODE,
+                                    VerifyOtpActivity.MODE_EMAIL_CHANGE);
+                            startActivity(intent);
+                            finish();
+                        } else if (response.code() == 409) {
+                            binding.inputLayoutEmail.setError(
+                                    getString(R.string.msg_email_taken));
+                        } else {
+                            Toast.makeText(EditProfileActivity.this,
+                                    R.string.msg_otp_send_failed, Toast.LENGTH_LONG).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<Void> call, @NonNull Throwable t) {
+                        setSaving(false);
+                        ConnectionToasts.showIfOnline(EditProfileActivity.this,
+                                R.string.msg_otp_send_failed, Toast.LENGTH_LONG);
+                    }
+                });
     }
 
     private void setSaving(boolean saving) {

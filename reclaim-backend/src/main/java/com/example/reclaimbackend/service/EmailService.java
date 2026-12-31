@@ -1,5 +1,6 @@
 package com.example.reclaimbackend.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,16 +16,13 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class EmailService {
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
 
     @Value("${spring.mail.username:}")
     private String fromAddress;
-
-    public EmailService(ObjectProvider<JavaMailSender> mailSenderProvider) {
-        this.mailSenderProvider = mailSenderProvider;
-    }
 
     /**
      * Emails a 6-digit signup code.
@@ -59,6 +57,22 @@ public class EmailService {
     }
 
     /**
+     * Emails a 6-digit code to a new address before it replaces the old one.
+     *
+     * @param to   the new address
+     * @param code the 6-digit code
+     */
+    public void sendEmailChangeEmail(String to, String code) {
+        sendCodeEmail(to, code, "email change",
+                "Confirm your new ReClaim email",
+                "Someone asked to use this address for a ReClaim account.\n\n"
+                        + "Your confirmation code is: " + code + "\n\n"
+                        + "Enter this code in the app to finish the change. "
+                        + "It will expire shortly. If you didn't request this, you can "
+                        + "ignore this email.");
+    }
+
+    /**
      * Emails the code, or logs it when mail is not set up.
      */
     private void sendCodeEmail(String to, String code, String purpose,
@@ -82,8 +96,8 @@ public class EmailService {
         } catch (Exception e) {
             // Mail is set up but the send broke, so tell the caller.
             // 500, not 502, so the app does not read this as the server being down.
-            log.error("Failed to send {} OTP email to {} — code was {}",
-                    purpose, to, code, e);
+            // Never log the code here; it still works until it expires.
+            log.error("Failed to send {} OTP email to {}", purpose, to, e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "Couldn't send the email. Please try again.");
         }

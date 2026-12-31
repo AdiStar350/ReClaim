@@ -37,4 +37,7 @@ public class User {
     /** Profile picture URL. May be empty. */
     private String profilePictureUrl;
 
+    /** Goes up when the password is reset. Tokens made before that stop working. */
+    private int tokenVersion;
+
 }

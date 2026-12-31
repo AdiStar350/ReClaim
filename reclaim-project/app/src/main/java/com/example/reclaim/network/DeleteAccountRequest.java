@@ -2,9 +2,12 @@ package com.example.reclaim.network;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  * Body for {@code DELETE /api/users/me}.
  */
+@RequiredArgsConstructor
 public class DeleteAccountRequest {
 
     @SerializedName("name")
@@ -12,9 +15,4 @@ public class DeleteAccountRequest {
 
     @SerializedName("password")
     private final String password;
-
-    public DeleteAccountRequest(String name, String password) {
-        this.name = name;
-        this.password = password;
-    }
 }

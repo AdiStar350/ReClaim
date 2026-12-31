@@ -22,7 +22,6 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import android.content.Intent;
 
 import com.example.reclaim.R;
 import com.example.reclaim.adapter.ItemAdapter;
@@ -252,6 +251,8 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
 
         fusedLocationClient.getLastLocation()
                 .addOnSuccessListener(location -> {
+                    // The screen may be gone by the time this arrives.
+                    if (binding == null || !isAdded()) return;
                     if (location != null) {
                         userLatitude = location.getLatitude();
                         userLongitude = location.getLongitude();
@@ -354,6 +355,7 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
 
     @Override
     public void onMapReady(@NonNull GoogleMap map) {
+        if (binding == null || !isAdded()) return;
         googleMap = map;
         googleMap.getUiSettings().setZoomControlsEnabled(true);
 

@@ -33,6 +33,8 @@
     <string name="msg_otp_invalid">Invalid verification code</string>
     <string name="msg_otp_expired">Code expired. Tap Resend to get a new one.</string>
     <string name="msg_otp_too_many">Too many attempts. Tap Resend to get a new code.</string>
+    <string name="btn_confirm_email">Confirm email</string>
+    <string name="msg_email_updated">Email updated</string>
     <string name="msg_registration_complete">Account verified! Welcome to ReClaim.</string>
     <string name="msg_uploading_photo_register">Uploading photo…</string>
 
@@ -152,6 +154,8 @@
     <string name="type_lost">Lost</string>
     <string name="msg_submitting_report">Submitting report…</string>
     <string name="msg_report_failed">Failed to submit report. Please try again.</string>
+    <string name="msg_report_edit_conflict">This change isn\'t allowed. The report is closed, or someone is waiting on it.</string>
+    <string name="msg_report_saved_sign_in">Session expired. Your report is saved and will be sent after you sign in.</string>
     <string name="msg_report_saved">The report has been saved</string>
 
     <!-- Offline dialog -->
@@ -213,6 +217,7 @@
     <string name="closure_owner_found">Owner found</string>
     <string name="closure_owner_not_found">Owner not found</string>
     <string name="closure_claim_approved">Claim approved</string>
+    <string name="closure_lost_report_closed">The lost report was closed</string>
     <string name="history_status_pending">Pending</string>
     <string name="history_status_approved">Approved</string>
     <string name="history_status_declined">Declined</string>
@@ -255,6 +260,7 @@
     <string name="hint_profile_phone">Phone Number</string>
     <string name="msg_profile_load_failed">Failed to load profile</string>
     <string name="msg_profile_updated">Profile updated</string>
+    <string name="msg_email_taken">That email already belongs to an account</string>
     <string name="msg_profile_update_failed">Failed to update profile</string>
     <string name="msg_name_required">Name is required</string>
     <string name="msg_claim_review_failed">Failed to review claim</string>

@@ -8,6 +8,9 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,14 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * App-wide note that item or claim data just changed.
  * Screens can refresh, and details can keep a local "already acted" flag.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AppStateEvents {
 
     private static final MutableLiveData<Long> SIGNAL = new MutableLiveData<>();
     private static final Set<String> INTERACTED_ITEM_IDS =
             Collections.newSetFromMap(new ConcurrentHashMap<>());
-
-    private AppStateEvents() {
-    }
 
     public static LiveData<Long> live() {
         return SIGNAL;
