@@ -354,6 +354,9 @@ public class RegisterActivity extends AppCompatActivity {
             case 400:
                 errorMsg = getString(R.string.msg_invalid_registration);
                 break;
+            case 429:
+                errorMsg = getString(R.string.msg_code_wait);
+                break;
             case 422:
                 errorMsg = getString(R.string.msg_validation_error);
                 break;

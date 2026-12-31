@@ -46,6 +46,7 @@
     <string name="btn_send_reset_code">Send code</string>
     <string name="msg_email_required_reset">Please enter a valid email address</string>
     <string name="msg_no_account_for_email">No account found with this email</string>
+    <string name="msg_code_wait">Too many code requests. Please wait a while before asking for another code.</string>
     <string name="msg_otp_send_failed">Couldn\'t send the code. Please try again.</string>
     <string name="msg_reset_code_sent">Verification code sent</string>
     <string name="reset_password_title">Create new password</string>
@@ -313,6 +314,7 @@
     <string name="msg_login_success">Login successful!</string>
     <string name="msg_login_no_token">Login failed: no token received</string>
     <string name="msg_login_failed">Login failed</string>
+    <string name="msg_login_too_many">Too many attempts. Please wait a few minutes, or reset your password.</string>
     <string name="msg_invalid_credentials">Invalid email or password</string>
     <string name="msg_account_not_found">Account not found</string>
     <string name="msg_server_error">Server error. Please try again later.</string>

@@ -233,10 +233,14 @@ public class VerifyOtpActivity extends AppCompatActivity {
                     Toast.makeText(VerifyOtpActivity.this,
                             R.string.msg_otp_sent, Toast.LENGTH_SHORT).show();
                 } else {
-                    // 500 means the code email could not be sent.
-                    int msg = response.code() == 500
-                            ? R.string.msg_otp_send_failed : R.string.error_generic;
-                    ConnectionToasts.showIfOnline(VerifyOtpActivity.this, msg, Toast.LENGTH_SHORT);
+                    int msg = R.string.error_generic;
+                    if (response.code() == 429) {
+                        msg = R.string.msg_code_wait;
+                    } else if (response.code() == 500) {
+                        // The code email could not be sent.
+                        msg = R.string.msg_otp_send_failed;
+                    }
+                    ConnectionToasts.showIfOnline(VerifyOtpActivity.this, msg, Toast.LENGTH_LONG);
                 }
             }
 

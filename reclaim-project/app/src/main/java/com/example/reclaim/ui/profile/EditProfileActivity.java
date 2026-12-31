@@ -333,6 +333,9 @@ public class EditProfileActivity extends AppCompatActivity {
                         } else if (response.code() == 409) {
                             binding.inputLayoutEmail.setError(
                                     getString(R.string.msg_email_taken));
+                        } else if (response.code() == 429) {
+                            Toast.makeText(EditProfileActivity.this,
+                                    R.string.msg_code_wait, Toast.LENGTH_LONG).show();
                         } else {
                             Toast.makeText(EditProfileActivity.this,
                                     R.string.msg_otp_send_failed, Toast.LENGTH_LONG).show();

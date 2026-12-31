@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -44,6 +45,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
+    private final AttemptLimiter attemptLimiter;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${otp.expiry.minutes:10}")
@@ -51,6 +53,18 @@ public class AuthService {
 
     @Value("${otp.max.attempts:5}")
     private int otpMaxAttempts = 5;
+
+    @Value("${otp.resend.seconds:60}")
+    private long otpResendSeconds = 60;
+
+    @Value("${otp.max.per.hour:5}")
+    private int otpMaxPerHour = 5;
+
+    @Value("${login.max.attempts:5}")
+    private int loginMaxAttempts = 5;
+
+    @Value("${login.lock.minutes:5}")
+    private long loginLockMinutes = 5;
 
     // ---
     // Login
@@ -62,8 +76,19 @@ public class AuthService {
      * @param request email and password
      * @return a token for the user
      * @throws ResponseStatusException 401 if email or password is wrong
+     * @throws ResponseStatusException 429 after too many wrong passwords
      */
     public LoginResponse login(LoginRequest request) {
+        // Unknown emails count too, so the limit does not show who has an account.
+        String limitKey = loginKey(request.getEmail());
+        if (!attemptLimiter.tryUse(limitKey, loginMaxAttempts,
+                Duration.ofMinutes(loginLockMinutes))) {
+            log.warn("Login paused: too many attempts for — {}", request.getEmail());
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many attempts. Please wait a few minutes.");
+        }
+
         // Look up the user
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> {
@@ -80,6 +105,8 @@ public class AuthService {
                     HttpStatus.UNAUTHORIZED,
                     "Invalid email or password");
         }
+
+        attemptLimiter.clear(limitKey);
 
         // Make a token
         String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getTokenVersion());
@@ -100,6 +127,7 @@ public class AuthService {
      *
      * @param request the signup details
      * @throws ResponseStatusException 409 if the email already has an account
+     * @throws ResponseStatusException 429 if codes are requested too often
      */
     public void startRegistration(SendOtpRequest request) {
         String email = Emails.normalize(request.getEmail());
@@ -108,6 +136,8 @@ public class AuthService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Email is already registered");
         }
+
+        requireCodeAllowed(email);
 
         // Drop any leftover pending record for this email.
         pendingRegistrationRepository.deleteByEmail(email);
@@ -127,7 +157,7 @@ public class AuthService {
                 .build();
 
         pendingRegistrationRepository.save(pending);
-        emailService.sendOtpEmail(request.getEmail(), code);
+        sendCode(email, () -> emailService.sendOtpEmail(request.getEmail(), code));
         log.info("Registration OTP issued for {}", request.getEmail());
     }
 
@@ -136,6 +166,7 @@ public class AuthService {
      *
      * @param email the email waiting to be checked
      * @throws ResponseStatusException 400 if there is no pending signup
+     * @throws ResponseStatusException 429 if codes are requested too often
      */
     public void resendOtp(String email) {
         PendingRegistration pending = pendingRegistrationRepository
@@ -143,6 +174,7 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "No pending registration for this email"));
+        requireCodeAllowed(email);
 
         String code = generateOtp();
         Instant now = Instant.now();
@@ -151,7 +183,7 @@ public class AuthService {
         pending.setExpiresAt(now.plus(otpExpiryMinutes, ChronoUnit.MINUTES));
         pendingRegistrationRepository.save(pending);
 
-        emailService.sendOtpEmail(email, code);
+        sendCode(email, () -> emailService.sendOtpEmail(email, code));
         log.info("Registration OTP resent for {}", email);
     }
 
@@ -227,7 +259,8 @@ public class AuthService {
     // ---
 
     /**
-     * Emails a reset code. Stops with 404 if the email is unknown.
+     * Emails a reset code. Stops with 404 if the email is unknown,
+     * or 429 if codes are requested too often.
      */
     public void startPasswordReset(String email) {
         Optional<User> user = userRepository.findByEmail(email);
@@ -237,6 +270,7 @@ public class AuthService {
                     HttpStatus.NOT_FOUND, "No account found with this email");
         }
 
+        requireCodeAllowed(email);
         passwordResetTokenRepository.deleteByEmail(Emails.normalize(email));
 
         String code = generateOtp();
@@ -252,7 +286,7 @@ public class AuthService {
                 .build();
 
         passwordResetTokenRepository.save(token);
-        emailService.sendPasswordResetEmail(email, code);
+        sendCode(email, () -> emailService.sendPasswordResetEmail(email, code));
         log.info("Password reset OTP issued for {}", email);
     }
 
@@ -336,6 +370,8 @@ public class AuthService {
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         passwordResetTokenRepository.delete(token);
+        // The owner proved who they are, so they can sign in right away.
+        attemptLimiter.clear(loginKey(request.getEmail()));
 
         log.info("Password reset completed for {} (ID: {})",
                 user.getEmail(), user.getId());
@@ -350,10 +386,12 @@ public class AuthService {
      * the code is entered. Calling again sends a new code.
      *
      * @throws ResponseStatusException 409 if the email already has an account
+     * @throws ResponseStatusException 429 if codes are requested too often
      */
     public void startEmailChange(String userId, String requestedEmail) {
         String email = Emails.normalize(requestedEmail);
         requireEmailFree(email);
+        requireCodeAllowed(email);
 
         String code = generateOtp();
         emailChangeRepository.save(EmailChange.builder()
@@ -363,7 +401,7 @@ public class AuthService {
                 .attempts(0)
                 .expiresAt(Instant.now().plus(otpExpiryMinutes, ChronoUnit.MINUTES))
                 .build());
-        emailService.sendEmailChangeEmail(email, code);
+        sendCode(email, () -> emailService.sendEmailChangeEmail(email, code));
         log.info("Email change OTP issued for user {}", userId);
     }
 
@@ -416,6 +454,38 @@ public class AuthService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Email is already registered");
         }
+    }
+
+    /**
+     * Stops with 429 if this address was just sent a code, or got too many this hour.
+     * Each new code allows new guesses, so codes must be limited too.
+     */
+    private void requireCodeAllowed(String email) {
+        if (!attemptLimiter.tryUse(codeWaitKey(email), 1, Duration.ofSeconds(otpResendSeconds))
+                || !attemptLimiter.tryUse("code-hour:" + Emails.normalize(email),
+                        otpMaxPerHour, Duration.ofHours(1))) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many code requests. Please wait before asking again.");
+        }
+    }
+
+    /** Sends the code. If that fails, the user may try again without waiting. */
+    private void sendCode(String email, Runnable send) {
+        try {
+            send.run();
+        } catch (ResponseStatusException e) {
+            attemptLimiter.clear(codeWaitKey(email));
+            throw e;
+        }
+    }
+
+    private static String loginKey(String email) {
+        return "login:" + Emails.normalize(email);
+    }
+
+    private static String codeWaitKey(String email) {
+        return "code-wait:" + Emails.normalize(email);
     }
 
     /** Makes a 6-digit code. */

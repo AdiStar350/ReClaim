@@ -153,10 +153,14 @@ public class LoginActivity extends AppCompatActivity {
                             emailInput.requestFocus();
                             return;
                         }
-                        // 500 means the server could not send the email.
-                        int msg = response.code() == 500
-                                ? R.string.msg_otp_send_failed : R.string.error_generic;
-                        Toast.makeText(LoginActivity.this, msg, Toast.LENGTH_SHORT).show();
+                        int msg = R.string.error_generic;
+                        if (response.code() == 429) {
+                            msg = R.string.msg_code_wait;
+                        } else if (response.code() == 500) {
+                            // The server could not send the email.
+                            msg = R.string.msg_otp_send_failed;
+                        }
+                        Toast.makeText(LoginActivity.this, msg, Toast.LENGTH_LONG).show();
                     }
 
                     @Override
@@ -246,12 +250,15 @@ public class LoginActivity extends AppCompatActivity {
                         errorMsg = getString(R.string.msg_invalid_credentials);
                     } else if (response.code() == 404) {
                         errorMsg = getString(R.string.msg_account_not_found);
+                    } else if (response.code() == 429) {
+                        errorMsg = getString(R.string.msg_login_too_many);
                     } else if (response.code() >= 500) {
                         errorMsg = getString(R.string.msg_server_error);
                     }
                     Toast.makeText(LoginActivity.this,
                             errorMsg,
-                            Toast.LENGTH_SHORT).show();
+                            response.code() == 429
+                                    ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
                 }
             }
 

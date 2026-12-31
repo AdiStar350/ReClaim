@@ -58,7 +58,6 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.activity)
     implementation(libs.fragment)
-    implementation(libs.constraintlayout)
     implementation(libs.recyclerview)
     implementation(libs.swiperefreshlayout)
 
@@ -76,7 +75,6 @@ dependencies {
 
     // Glide (Image Loading)
     implementation(libs.glide)
-    annotationProcessor(libs.glide.compiler)
 
     // Google Maps & Location
     implementation(libs.play.services.maps)
