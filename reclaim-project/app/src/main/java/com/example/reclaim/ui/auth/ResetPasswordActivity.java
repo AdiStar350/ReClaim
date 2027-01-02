@@ -98,6 +98,12 @@ public class ResetPasswordActivity extends AppCompatActivity {
                             return;
                         }
                         setLoading(false);
+                        if (response.code() >= 500) {
+                            // Not about the reset code, so do not blame it.
+                            ConnectionToasts.showIfOnline(ResetPasswordActivity.this,
+                                    R.string.msg_server_error, Toast.LENGTH_LONG);
+                            return;
+                        }
                         binding.inputLayoutNewPassword.setError(
                                 getString(R.string.msg_reset_invalid));
                     }

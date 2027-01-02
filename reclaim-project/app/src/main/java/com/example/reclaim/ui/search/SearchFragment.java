@@ -2,6 +2,7 @@ package com.example.reclaim.ui.search;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.location.Location;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -34,6 +35,7 @@ import com.example.reclaim.ui.dashboard.ItemsViewModel;
 import com.example.reclaim.util.ConnectionToasts;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
 import com.google.android.gms.maps.OnMapReadyCallback;
@@ -76,11 +78,12 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
 
     private final Map<Marker, Item> markerItems = new HashMap<>();
 
-    private final ActivityResultLauncher<String> locationPermissionLauncher =
+    private final ActivityResultLauncher<String[]> locationPermissionLauncher =
             registerForActivityResult(
-                    new ActivityResultContracts.RequestPermission(),
-                    granted -> {
-                        if (granted) fetchUserLocation();
+                    new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        // An approximate location is enough for sorting.
+                        if (result.containsValue(true)) fetchUserLocation();
                         else {
                             Toast.makeText(requireContext(),
                                     R.string.msg_location_permission_required,
@@ -154,8 +157,10 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
         });
 
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), message -> {
-            if (message != null && !message.isEmpty())
+            if (message != null && !message.isEmpty()) {
                 ConnectionToasts.showIfOnline(requireContext(), message, Toast.LENGTH_SHORT);
+                viewModel.clearErrorMessage();
+            }
         });
 
         AppDataRefresh.observeNew(getViewLifecycleOwner(), () -> viewModel.loadItems());
@@ -233,32 +238,65 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
     }
 
     private void ensureLocationForSort() {
-        if (ContextCompat.checkSelfPermission(requireContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED) {
+        if (hasLocationPermission()) {
             fetchUserLocation();
         } else {
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION);
+            // Android 12 and newer want both, so the user can pick precise or approximate.
+            locationPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
         }
     }
 
-    private void fetchUserLocation() {
-        if (ContextCompat.checkSelfPermission(requireContext(),
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(requireContext(),
                 Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
+                == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(requireContext(),
+                Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void fetchUserLocation() {
+        if (!hasLocationPermission()) {
             return;
         }
 
         fusedLocationClient.getLastLocation()
-                .addOnSuccessListener(location -> {
-                    // The screen may be gone by the time this arrives.
-                    if (binding == null || !isAdded()) return;
-                    if (location != null) {
-                        userLatitude = location.getLatitude();
-                        userLongitude = location.getLongitude();
-                        applyFilters();
-                    }
+                .addOnCompleteListener(task -> {
+                    Location last = task.isSuccessful() ? task.getResult() : null;
+                    if (last != null) useLocationForSort(last);
+                    else requestCurrentLocation();
                 });
+    }
+
+    /** The phone remembers no location yet, so ask for a new one. */
+    private void requestCurrentLocation() {
+        // The screen may be gone by the time the first answer arrives.
+        if (binding == null || !isAdded() || !hasLocationPermission()) return;
+
+        Toast.makeText(requireContext(),
+                R.string.msg_fetching_location, Toast.LENGTH_SHORT).show();
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                .addOnCompleteListener(task ->
+                        useLocationForSort(task.isSuccessful() ? task.getResult() : null));
+    }
+
+    /** Sorts by this location, or turns distance sorting off and says why if there is none. */
+    private void useLocationForSort(@Nullable Location location) {
+        if (binding == null || !isAdded()) return;
+
+        if (location != null) {
+            userLatitude = location.getLatitude();
+            userLongitude = location.getLongitude();
+        } else if (userLatitude == null
+                && locationSort != ItemFilterHelper.LocationSort.NONE) {
+            locationSort = ItemFilterHelper.LocationSort.NONE;
+            Toast.makeText(requireContext(),
+                    R.string.msg_location_not_available, Toast.LENGTH_LONG).show();
+        }
+        applyFilters();
     }
 
     private void applyFilters() {
@@ -359,9 +397,7 @@ public class SearchFragment extends Fragment implements OnMapReadyCallback {
         googleMap = map;
         googleMap.getUiSettings().setZoomControlsEnabled(true);
 
-        if (ContextCompat.checkSelfPermission(requireContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED) {
+        if (hasLocationPermission()) {
             googleMap.setMyLocationEnabled(true);
         }
 

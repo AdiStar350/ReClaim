@@ -200,6 +200,12 @@ public class VerifyOtpActivity extends AppCompatActivity {
     private void handleVerifyError(int statusCode) {
         int messageRes;
         switch (statusCode) {
+            case 400:
+                messageRes = R.string.msg_otp_invalid;
+                break;
+            case 401:
+                messageRes = R.string.msg_session_expired;
+                break;
             case 409:
                 messageRes = R.string.msg_email_taken;
                 break;
@@ -209,10 +215,12 @@ public class VerifyOtpActivity extends AppCompatActivity {
             case 429:
                 messageRes = R.string.msg_otp_too_many;
                 break;
-            case 400:
             default:
-                messageRes = R.string.msg_otp_invalid;
-                break;
+                // Not about the code, so do not blame it.
+                ConnectionToasts.showIfOnline(this, statusCode >= 500
+                        ? R.string.msg_server_error
+                        : R.string.error_generic, Toast.LENGTH_LONG);
+                return;
         }
         binding.inputLayoutOtp.setError(getString(messageRes));
     }

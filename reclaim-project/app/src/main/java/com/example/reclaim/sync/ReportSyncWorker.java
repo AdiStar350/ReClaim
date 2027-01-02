@@ -114,6 +114,8 @@ public class ReportSyncWorker extends Worker {
                     + " http=" + code + "; removing from queue");
             PendingReportStore.deleteLocalImage(entity.localImagePath);
             dao.delete(entity);
+            // The user was told it would be sent, so say that it was not.
+            AppNotifications.showReportRefused(context, entity.title);
             return;
         }
 

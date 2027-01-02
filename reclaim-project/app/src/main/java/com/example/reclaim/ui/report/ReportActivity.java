@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.os.BundleCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.reclaim.R;
@@ -74,6 +75,14 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     public static final String EXTRA_LOCK_FOUND_TYPE = "extra_lock_found_type";
     public static final String EXTRA_TARGET_LOST_REPORT_ID = "extra_target_lost_report_id";
 
+    private static final String STATE_SELECTED_IMAGE = "state_selected_image";
+    private static final String STATE_CAMERA_IMAGE = "state_camera_image";
+    private static final String STATE_EXISTING_IMAGE = "state_existing_image";
+    private static final String STATE_PIN = "state_pin";
+    private static final String STATE_PIN_ADDRESS = "state_pin_address";
+    private static final String STATE_LOCK_FOUND = "state_lock_found";
+    private static final String STATE_FORM_FILLED = "state_form_filled";
+
     /** How far the map is zoomed. */
     private static final float DEFAULT_ZOOM = 15f;
 
@@ -96,6 +105,9 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     private Marker currentMarker;
     private FusedLocationProviderClient fusedLocationClient;
     private LatLng selectedLatLng;
+    /** The address text that {@link #selectedLatLng} stands for. */
+    @androidx.annotation.Nullable
+    private String pinAddress;
     @androidx.annotation.Nullable
     private PlacesAutocompleteAdapter placesAdapter;
     @androidx.annotation.Nullable
@@ -107,6 +119,8 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     @androidx.annotation.Nullable
     private String targetLostReportId;
     private boolean lockFoundType;
+    /** True once the fields hold the report being edited. They then belong to the user. */
+    private boolean formFilled;
 
     // ---
     //  Photo, gallery, and permission results
@@ -195,6 +209,9 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
         targetLostReportId = getIntent().getStringExtra(EXTRA_TARGET_LOST_REPORT_ID);
         lockFoundType = getIntent().getBooleanExtra(EXTRA_LOCK_FOUND_TYPE, false)
                 || !TextUtils.isEmpty(targetLostReportId);
+        if (savedInstanceState != null) {
+            restoreState(savedInstanceState);
+        }
         applyFoundTypeLock();
 
         if (editingItemId != null) {
@@ -202,7 +219,46 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                 getSupportActionBar().setTitle(R.string.report_edit_title);
             }
 
-            loadExistingItem(editingItemId);
+            if (!formFilled) {
+                loadExistingItem(editingItemId);
+            }
+        }
+    }
+
+    /** Keeps the photo, the pin, and edits when the phone is turned. Android keeps the text. */
+    private void restoreState(@NonNull Bundle state) {
+        formFilled = state.getBoolean(STATE_FORM_FILLED);
+        lockFoundType |= state.getBoolean(STATE_LOCK_FOUND);
+        pinAddress = state.getString(STATE_PIN_ADDRESS);
+        selectedLatLng = BundleCompat.getParcelable(state, STATE_PIN, LatLng.class);
+        existingImageUrl = state.getString(STATE_EXISTING_IMAGE);
+        cameraImageUri = BundleCompat.getParcelable(state, STATE_CAMERA_IMAGE, Uri.class);
+        selectedImageUri = BundleCompat.getParcelable(state, STATE_SELECTED_IMAGE, Uri.class);
+        if (selectedImageUri != null) {
+            displaySelectedImage(selectedImageUri);
+        } else if (!TextUtils.isEmpty(existingImageUrl)) {
+            displayImage(existingImageUrl);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_FORM_FILLED, formFilled);
+        outState.putBoolean(STATE_LOCK_FOUND, lockFoundType);
+        outState.putString(STATE_PIN_ADDRESS, pinAddress);
+        outState.putParcelable(STATE_PIN, selectedLatLng);
+        outState.putString(STATE_EXISTING_IMAGE, existingImageUrl);
+        outState.putParcelable(STATE_CAMERA_IMAGE, cameraImageUri);
+        outState.putParcelable(STATE_SELECTED_IMAGE, selectedImageUri);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // Restoring the text also filters the list down to that one category. Show all again.
+        if (binding.dropdownCategory.getAdapter() instanceof ArrayAdapter<?> categories) {
+            categories.getFilter().filter(null);
         }
     }
 
@@ -233,6 +289,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     }
 
     private void populateForm(@NonNull Item item) {
+        formFilled = true;
         binding.editItemTitle.setText(item.getTitle());
         binding.editDescription.setText(item.getDescription());
         binding.dropdownCategory.setText(item.getCategory(), false);
@@ -254,15 +311,14 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
 
         existingImageUrl = item.getImageUrl();
 
-        if (existingImageUrl != null && !existingImageUrl.isEmpty()) {
+        if (selectedImageUri == null && !TextUtils.isEmpty(existingImageUrl)) {
             displayImage(existingImageUrl);
         }
 
         if (item.getLatitude() != null && item.getLongitude() != null) {
-            selectedLatLng = new LatLng(item.getLatitude(), item.getLongitude());
+            placeMarker(new LatLng(item.getLatitude(), item.getLongitude()), item.getLocation());
 
             if (googleMap != null) {
-                placeMarker(selectedLatLng);
                 googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(selectedLatLng, DEFAULT_ZOOM));
             }
         }
@@ -461,6 +517,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                 return;
             }
             binding.inputLayoutLocation.setError(null);
+            String chosenAddress = binding.editLocation.getText().toString();
 
             FetchPlaceRequest request = FetchPlaceRequest.builder(
                             prediction.getPlaceId(),
@@ -473,7 +530,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                         placesAdapter.resetSessionToken();
                         LatLng latLng = response.getPlace().getLatLng();
                         if (latLng != null) {
-                            placeMarker(latLng);
+                            placeMarker(latLng, chosenAddress);
                             if (googleMap != null) {
                                 googleMap.animateCamera(CameraUpdateFactory
                                         .newLatLngZoom(latLng, DEFAULT_ZOOM));
@@ -513,8 +570,12 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
         googleMap.getUiSettings().setZoomControlsEnabled(true);
         googleMap.getUiSettings().setScrollGesturesEnabled(true);
 
-        // Start at the default place
-        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(DEFAULT_LOCATION, DEFAULT_ZOOM));
+        // Start at the pin if there is one already, or at the default place
+        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(
+                selectedLatLng != null ? selectedLatLng : DEFAULT_LOCATION, DEFAULT_ZOOM));
+        if (selectedLatLng != null) {
+            placeMarker(selectedLatLng, pinAddress);
+        }
 
         // Show the blue location dot if allowed
         if (hasLocationPermission()) {
@@ -527,7 +588,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
 
         // Tap to drop a pin and fill the address
         googleMap.setOnMapClickListener(latLng -> {
-            placeMarker(latLng);
+            placeMarker(latLng, null);
             reverseGeocode(latLng);
         });
     }
@@ -564,7 +625,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
             ).addOnSuccessListener(this, location -> {
                 if (location != null) {
                     LatLng latLng = new LatLng(location.getLatitude(), location.getLongitude());
-                    placeMarker(latLng);
+                    placeMarker(latLng, null);
                     reverseGeocode(latLng);
 
                     if (googleMap != null) {
@@ -591,10 +652,13 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     /**
      * Puts one pin on the map.
      *
-     * @param latLng where to put it
+     * @param latLng  where to put it
+     * @param address the address text it stands for, if known
      */
-    private void placeMarker(@NonNull LatLng latLng) {
+    private void placeMarker(@NonNull LatLng latLng,
+                             @androidx.annotation.Nullable String address) {
         selectedLatLng = latLng;
+        pinAddress = address != null ? address.trim() : null;
 
         if (currentMarker != null) {
             currentMarker.remove();
@@ -607,6 +671,30 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
             );
             googleMap.animateCamera(CameraUpdateFactory.newLatLng(latLng));
         }
+    }
+
+    /**
+     * True if the pin still stands for the written address. Details added after a comma
+     * ("..., 2nd floor") keep the pin; any other change needs a new lookup.
+     */
+    private boolean pinMatches(@NonNull String location) {
+        return selectedLatLng != null && !TextUtils.isEmpty(pinAddress)
+                && (location.equals(pinAddress) || location.startsWith(pinAddress + ","));
+    }
+
+    private void clearPin() {
+        selectedLatLng = null;
+        pinAddress = null;
+        if (currentMarker != null) {
+            currentMarker.remove();
+            currentMarker = null;
+        }
+    }
+
+    /** Writes the address of the pin into the form. */
+    private void showPinAddress(@NonNull String address) {
+        binding.editLocation.setText(address, false);
+        pinAddress = address.trim();
     }
 
     /**
@@ -633,25 +721,23 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                 }
                 String addressText = sb.toString();
 
-                binding.editLocation.setText(addressText, false);
+                showPinAddress(addressText);
 
                 // Put the address on the pin
                 if (currentMarker != null) {
                     currentMarker.setSnippet(addressText);
                 }
             } else {
-                binding.editLocation.setText(
-                        String.format(Locale.US, "%.6f, %.6f",
-                                latLng.latitude, latLng.longitude), false);
+                showPinAddress(String.format(Locale.US, "%.6f, %.6f",
+                        latLng.latitude, latLng.longitude));
                 Toast.makeText(this,
                         R.string.msg_address_not_found,
                         Toast.LENGTH_SHORT).show();
             }
         } catch (IOException e) {
             // No address; show the numbers instead
-            binding.editLocation.setText(
-                    String.format(Locale.US, "%.6f, %.6f",
-                            latLng.latitude, latLng.longitude), false);
+            showPinAddress(String.format(Locale.US, "%.6f, %.6f",
+                    latLng.latitude, latLng.longitude));
         }
     }
 
@@ -776,6 +862,11 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
 
         String reportType = binding.chipTypeLost.isChecked() ? "Lost" : "Found";
 
+        if (!pinMatches(location)) {
+            // The address was changed by hand, so the old pin would be wrong.
+            clearPin();
+        }
+
         if (authHeader == null) {
             queueGuestReport(reportType, title, description, category,
                     location, verificationQuestion);
@@ -809,7 +900,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                     return;
                 }
                 binding.inputLayoutLocation.setError(null);
-                placeMarker(resolved);
+                placeMarker(resolved, location);
                 if (googleMap != null) {
                     googleMap.animateCamera(
                             CameraUpdateFactory.newLatLngZoom(resolved, DEFAULT_ZOOM));
@@ -975,6 +1066,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
         notifyTargetedFoundSubmitted();
         Toast.makeText(getApplicationContext(),
                 R.string.msg_report_saved, Toast.LENGTH_LONG).show();
+        // Closes the app. Android does not allow setResult together with this.
         finishAffinity();
     }
 
@@ -984,7 +1076,6 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
     private void notifyTargetedFoundSubmitted() {
         if (editingItemId == null && !TextUtils.isEmpty(targetLostReportId)) {
             AppStateEvents.markItemInteracted(targetLostReportId);
-            setResult(RESULT_OK);
         }
     }
 
@@ -1003,6 +1094,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                             : R.string.msg_report_submitted;
                     Toast.makeText(ReportActivity.this, message, Toast.LENGTH_SHORT).show();
                     notifyTargetedFoundSubmitted();
+                    setResult(RESULT_OK);
                     finish();
                 } else {
                     if (response.code() == 401) {
@@ -1085,6 +1177,7 @@ public class ReportActivity extends AppCompatActivity implements OnMapReadyCallb
                     Toast.makeText(getApplicationContext(),
                             R.string.msg_report_saved_sign_in, Toast.LENGTH_LONG).show();
                     notifyTargetedFoundSubmitted();
+                    setResult(RESULT_OK);
                     finish();
                 });
             } catch (IOException e) {

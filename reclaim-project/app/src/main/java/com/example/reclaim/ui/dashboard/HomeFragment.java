@@ -124,9 +124,10 @@ public class HomeFragment extends Fragment {
         });
 
         binding.cardTargetedFound.setOnClickListener(v -> {
-            if (!targetedFoundReports.isEmpty()) {
-                startActivity(ItemNavigationHelper.createDetailsIntent(
-                        requireContext(), targetedFoundReports.get(0)));
+            if (targetedFoundReports.size() == 1) {
+                openTargetedFoundReport(targetedFoundReports.get(0));
+            } else if (!targetedFoundReports.isEmpty()) {
+                chooseTargetedFoundReport();
             }
         });
 
@@ -198,16 +199,44 @@ public class HomeFragment extends Fragment {
                 });
     }
 
+    private void openTargetedFoundReport(Item report) {
+        startActivity(ItemNavigationHelper.createDetailsIntent(requireContext(), report));
+    }
+
+    /** Several people may report the same lost item, so let the user pick one. */
+    private void chooseTargetedFoundReport() {
+        // The list may be reloaded while the dialog is open.
+        List<Item> reports = new ArrayList<>(targetedFoundReports);
+        String[] labels = new String[reports.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Item report = reports.get(i);
+            labels[i] = TextUtils.isEmpty(report.getLocation())
+                    ? titleOf(report)
+                    : getString(R.string.home_targeted_found_row,
+                            titleOf(report), report.getLocation());
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.home_targeted_found_choose)
+                .setItems(labels, (d, which) -> openTargetedFoundReport(reports.get(which)))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private String titleOf(Item item) {
+        return !TextUtils.isEmpty(item.getTitle())
+                ? item.getTitle() : getString(R.string.item_details_title);
+    }
+
     private void renderTargetedFoundCard() {
         if (binding == null) return;
         boolean hasTargeted = !targetedFoundReports.isEmpty();
         binding.cardTargetedFound.setVisibility(hasTargeted ? View.VISIBLE : View.GONE);
         if (hasTargeted) {
-            Item latest = targetedFoundReports.get(0);
-            String title = !TextUtils.isEmpty(latest.getTitle())
-                    ? latest.getTitle() : getString(R.string.item_details_title);
-            binding.textTargetedFoundSubtitle.setText(getString(
-                    R.string.home_targeted_found_subtitle, title));
+            int count = targetedFoundReports.size();
+            binding.textTargetedFoundSubtitle.setText(count == 1
+                    ? getString(R.string.home_targeted_found_subtitle,
+                            titleOf(targetedFoundReports.get(0)))
+                    : getString(R.string.home_targeted_found_subtitle_many, count));
         }
     }
 
@@ -545,8 +574,11 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchLocationIfAllowed() {
+        // An approximate location is enough for the nearby list.
         if (ContextCompat.checkSelfPermission(requireContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(requireContext(),
+                Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             fusedLocationClient.getLastLocation().addOnSuccessListener(location -> {
                 if (location != null) {
                     userLatitude = location.getLatitude();
@@ -564,8 +596,10 @@ public class HomeFragment extends Fragment {
         });
 
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), message -> {
-            if (message != null && !message.isEmpty())
+            if (message != null && !message.isEmpty()) {
                 ConnectionToasts.showIfOnline(requireContext(), message, Toast.LENGTH_SHORT);
+                viewModel.clearErrorMessage();
+            }
         });
 
         viewModel.getItems().observe(getViewLifecycleOwner(), items -> {

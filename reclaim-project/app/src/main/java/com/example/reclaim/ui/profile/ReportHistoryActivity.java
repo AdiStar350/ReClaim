@@ -18,6 +18,7 @@ import com.example.reclaim.model.Item;
 import com.example.reclaim.network.ReClaimApiService;
 import com.example.reclaim.network.RetrofitClient;
 import com.example.reclaim.network.TokenManager;
+import com.example.reclaim.util.ConnectionToasts;
 import com.example.reclaim.util.SystemBars;
 
 import android.widget.Toast;
@@ -41,6 +42,9 @@ public class ReportHistoryActivity extends AppCompatActivity {
     private final List<HistoryAdapter.Entry> reportEntries = new ArrayList<>();
     private final List<HistoryAdapter.Entry> claimEntries = new ArrayList<>();
     private int pendingRequests;
+    private int failedRequests;
+    /** Goes up with each reload, so answers to an older one are ignored. */
+    private int loadNumber;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,6 +85,8 @@ public class ReportHistoryActivity extends AppCompatActivity {
         reportEntries.clear();
         claimEntries.clear();
         pendingRequests = 2;
+        failedRequests = 0;
+        final int thisLoad = ++loadNumber;
         binding.progressReportHistory.setVisibility(View.VISIBLE);
         binding.textHistoryEmpty.setVisibility(View.GONE);
 
@@ -88,7 +94,11 @@ public class ReportHistoryActivity extends AppCompatActivity {
             @Override
             public void onResponse(@NonNull Call<List<Item>> call,
                                    @NonNull Response<List<Item>> response) {
-                if (response.isSuccessful() && response.body() != null) {
+                if (thisLoad != loadNumber) {
+                    return;
+                }
+                boolean loaded = response.isSuccessful() && response.body() != null;
+                if (loaded) {
                     for (Item item : response.body()) {
                         reportEntries.add(new HistoryAdapter.Entry(
                                 item.getTitle(),
@@ -98,12 +108,14 @@ public class ReportHistoryActivity extends AppCompatActivity {
                                 reasonForReport(item)));
                     }
                 }
-                onSectionLoaded();
+                onSectionLoaded(loaded);
             }
 
             @Override
             public void onFailure(@NonNull Call<List<Item>> call, @NonNull Throwable t) {
-                onSectionLoaded();
+                if (thisLoad == loadNumber) {
+                    onSectionLoaded(false);
+                }
             }
         });
 
@@ -111,7 +123,11 @@ public class ReportHistoryActivity extends AppCompatActivity {
             @Override
             public void onResponse(@NonNull Call<List<Claim>> call,
                                    @NonNull Response<List<Claim>> response) {
-                if (response.isSuccessful() && response.body() != null) {
+                if (thisLoad != loadNumber) {
+                    return;
+                }
+                boolean loaded = response.isSuccessful() && response.body() != null;
+                if (loaded) {
                     for (Claim claim : response.body()) {
                         HistoryAdapter.Status status = statusForClaim(claim);
                         boolean approvedClaim = status == HistoryAdapter.Status.APPROVED;
@@ -124,12 +140,14 @@ public class ReportHistoryActivity extends AppCompatActivity {
                                 approvedClaim));
                     }
                 }
-                onSectionLoaded();
+                onSectionLoaded(loaded);
             }
 
             @Override
             public void onFailure(@NonNull Call<List<Claim>> call, @NonNull Throwable t) {
-                onSectionLoaded();
+                if (thisLoad == loadNumber) {
+                    onSectionLoaded(false);
+                }
             }
         });
     }
@@ -137,9 +155,12 @@ public class ReportHistoryActivity extends AppCompatActivity {
     /**
      * Called when one of the two requests finishes. Draws the list when both are done.
      */
-    private void onSectionLoaded() {
+    private void onSectionLoaded(boolean loaded) {
         if (binding == null || isFinishing()) {
             return;
+        }
+        if (!loaded) {
+            failedRequests++;
         }
         pendingRequests--;
         if (pendingRequests > 0) {
@@ -153,8 +174,16 @@ public class ReportHistoryActivity extends AppCompatActivity {
         combined.addAll(claimEntries);
         adapter.submit(combined);
 
+        // A failed load is not the same as having no reports.
+        binding.textHistoryEmpty.setText(failedRequests > 0
+                ? R.string.report_history_load_failed
+                : R.string.report_history_empty);
         binding.textHistoryEmpty.setVisibility(
                 combined.isEmpty() ? View.VISIBLE : View.GONE);
+        if (failedRequests > 0 && !combined.isEmpty()) {
+            ConnectionToasts.showIfOnline(this,
+                    R.string.report_history_partly_loaded, Toast.LENGTH_LONG);
+        }
     }
 
     /** Status badge for a report. */

@@ -101,7 +101,18 @@ public final class ItemFilterHelper {
             if (locationSort == LocationSort.FARTHER) {
                 distanceComparator = distanceComparator.reversed();
             }
+            // Reports without a place go last, whichever way distance is sorted.
+            comparators.add(Comparator.comparing(item -> !hasPlace(item)));
             comparators.add(distanceComparator);
+        }
+
+        // Before the date, which is always set and would leave nothing for names to decide.
+        if (nameSort == NameSort.A_Z) {
+            comparators.add(Comparator.comparing(
+                    item -> safeTitle(item).toLowerCase(Locale.US)));
+        } else if (nameSort == NameSort.Z_A) {
+            comparators.add(Comparator.<Item, String>comparing(
+                    item -> safeTitle(item).toLowerCase(Locale.US)).reversed());
         }
 
         if (dateSort == DateSort.RECENT) {
@@ -109,14 +120,6 @@ public final class ItemFilterHelper {
                     .compareTo(parseInstant(a.getReportedAt())));
         } else if (dateSort == DateSort.OLDEST) {
             comparators.add(Comparator.comparing(a -> parseInstant(a.getReportedAt())));
-        }
-
-        if (nameSort == NameSort.A_Z) {
-            comparators.add(Comparator.comparing(
-                    item -> safeTitle(item).toLowerCase(Locale.US)));
-        } else if (nameSort == NameSort.Z_A) {
-            comparators.add(Comparator.<Item, String>comparing(
-                    item -> safeTitle(item).toLowerCase(Locale.US)).reversed());
         }
 
         if (comparators.isEmpty()) {
@@ -145,11 +148,15 @@ public final class ItemFilterHelper {
         }
     }
 
+    private static boolean hasPlace(Item item) {
+        return item.getLatitude() != null && item.getLongitude() != null;
+    }
+
     private static double distanceKm(
             double userLat,
             double userLng,
             Item item) {
-        if (item.getLatitude() == null || item.getLongitude() == null) {
+        if (!hasPlace(item)) {
             return Double.MAX_VALUE;
         }
         return haversineKm(userLat, userLng, item.getLatitude(), item.getLongitude());

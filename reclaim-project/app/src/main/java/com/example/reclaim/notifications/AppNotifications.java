@@ -121,6 +121,18 @@ public final class AppNotifications {
                 new Intent(context, MyItemsActivity.class));
     }
 
+    /** Local notice: the server refused a queued report, so it will not be sent. */
+    public static void showReportRefused(@NonNull Context context,
+                                         @Nullable String reportTitle) {
+        String body = context.getString(
+                R.string.notif_report_refused_body,
+                reportTitle != null ? reportTitle : "");
+        post(context, CHANNEL_SYNC,
+                context.getString(R.string.notif_report_refused_title),
+                body,
+                new Intent(context, DashboardActivity.class));
+    }
+
     private static void post(@NonNull Context context,
                              @NonNull String channelId,
                              @NonNull String title,

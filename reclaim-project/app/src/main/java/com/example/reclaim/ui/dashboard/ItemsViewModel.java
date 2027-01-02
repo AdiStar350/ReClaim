@@ -48,6 +48,11 @@ public class ItemsViewModel extends AndroidViewModel {
         return errorMessage;
     }
 
+    /** Call after showing the message, or it appears again on the next tab. */
+    public void clearErrorMessage() {
+        errorMessage.setValue(null);
+    }
+
     public void loadItems() {
         String authHeader = TokenManager.getAuthHeader(getApplication());
         if (authHeader == null) {

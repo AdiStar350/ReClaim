@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.os.BundleCompat;
 import androidx.core.view.WindowCompat;
 
 import com.bumptech.glide.Glide;
@@ -45,6 +46,9 @@ import retrofit2.Response;
 public class RegisterActivity extends AppCompatActivity {
 
     private static final String TAG = "RegisterActivity";
+    private static final String STATE_SELECTED_IMAGE = "state_selected_image";
+    private static final String STATE_CAMERA_IMAGE = "state_camera_image";
+    private static final String STATE_UPLOADED_URL = "state_uploaded_url";
 
     private ActivityRegisterBinding binding;
     private ReClaimApiService apiService;
@@ -109,6 +113,30 @@ public class RegisterActivity extends AppCompatActivity {
         apiService = RetrofitClient.getApiService();
 
         setupClickListeners();
+        if (savedInstanceState != null) {
+            restoreState(savedInstanceState);
+        }
+    }
+
+    /**
+     * Keeps the photo when the phone is turned. If its upload was cut off,
+     * {@link #attemptRegistration} uploads it again.
+     */
+    private void restoreState(@NonNull Bundle state) {
+        cameraImageUri = BundleCompat.getParcelable(state, STATE_CAMERA_IMAGE, Uri.class);
+        selectedImageUri = BundleCompat.getParcelable(state, STATE_SELECTED_IMAGE, Uri.class);
+        uploadedProfileUrl = state.getString(STATE_UPLOADED_URL);
+        if (selectedImageUri != null) {
+            showAvatar(selectedImageUri);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putParcelable(STATE_CAMERA_IMAGE, cameraImageUri);
+        outState.putParcelable(STATE_SELECTED_IMAGE, selectedImageUri);
+        outState.putString(STATE_UPLOADED_URL, uploadedProfileUrl);
     }
 
     private void setupClickListeners() {

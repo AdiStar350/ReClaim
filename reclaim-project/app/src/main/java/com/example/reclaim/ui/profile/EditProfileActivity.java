@@ -18,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.os.BundleCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.reclaim.R;
@@ -49,10 +50,15 @@ import retrofit2.Response;
 public class EditProfileActivity extends AppCompatActivity {
 
     private static final String TAG = "EditProfile";
+    private static final String STATE_SELECTED_IMAGE = "state_selected_image";
+    private static final String STATE_CAMERA_IMAGE = "state_camera_image";
+    private static final String STATE_FORM_FILLED = "state_form_filled";
 
     private ActivityEditProfileBinding binding;
     private ReClaimApiService apiService;
     private User currentUser;
+    /** True once the fields hold the saved profile. They then belong to the user. */
+    private boolean formFilled;
     private final ExecutorService uploadExecutor = Executors.newSingleThreadExecutor();
 
     /** Photo url already saved for this user, if any. */
@@ -116,7 +122,28 @@ public class EditProfileActivity extends AppCompatActivity {
         binding.cardAvatar.setOnClickListener(pickPhoto);
         binding.btnChangePhoto.setOnClickListener(pickPhoto);
 
+        if (savedInstanceState != null) {
+            restoreState(savedInstanceState);
+        }
         loadProfile();
+    }
+
+    /** Keeps the photo and edits when the phone is turned. */
+    private void restoreState(@NonNull Bundle state) {
+        formFilled = state.getBoolean(STATE_FORM_FILLED);
+        cameraImageUri = BundleCompat.getParcelable(state, STATE_CAMERA_IMAGE, Uri.class);
+        selectedImageUri = BundleCompat.getParcelable(state, STATE_SELECTED_IMAGE, Uri.class);
+        if (selectedImageUri != null) {
+            showAvatar(selectedImageUri);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_FORM_FILLED, formFilled);
+        outState.putParcelable(STATE_CAMERA_IMAGE, cameraImageUri);
+        outState.putParcelable(STATE_SELECTED_IMAGE, selectedImageUri);
     }
 
     /**
@@ -179,11 +206,15 @@ public class EditProfileActivity extends AppCompatActivity {
                 setSaving(false);
                 if (response.isSuccessful() && response.body() != null) {
                     currentUser = response.body();
-                    binding.editName.setText(currentUser.getName());
-                    binding.editEmail.setText(currentUser.getEmail());
-                    binding.editPhone.setText(currentUser.getPhoneNumber());
+                    if (!formFilled) {
+                        binding.editName.setText(currentUser.getName());
+                        binding.editEmail.setText(currentUser.getEmail());
+                        binding.editPhone.setText(currentUser.getPhoneNumber());
+                        formFilled = true;
+                    }
                     existingProfilePictureUrl = currentUser.getProfilePictureUrl();
-                    if (!TextUtils.isEmpty(existingProfilePictureUrl)) {
+                    if (selectedImageUri == null
+                            && !TextUtils.isEmpty(existingProfilePictureUrl)) {
                         showAvatar(existingProfilePictureUrl);
                     }
                 } else {

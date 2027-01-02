@@ -170,9 +170,11 @@
     <string name="notif_channel_claims">Ownership claims</string>
     <string name="notif_channel_claims_desc">Alerts when someone claims an item you reported, or when your claim is reviewed</string>
     <string name="notif_channel_sync">Report sync</string>
-    <string name="notif_channel_sync_desc">Confirms when offline reports reach the server</string>
+    <string name="notif_channel_sync_desc">Tells you if offline reports reached the server</string>
     <string name="notif_report_synced_title">Report submitted</string>
     <string name="notif_report_synced_body">Back online — your report \"%1$s\" was sent to the server.</string>
+    <string name="notif_report_refused_title">Report not sent</string>
+    <string name="notif_report_refused_body">The server did not accept your saved report \"%1$s\", so it was removed. This can happen if the lost report was already closed. If it still matters, please report it again.</string>
     <string name="msg_image_upload_failed">Failed to upload image. Check your connection.</string>
     <string name="hint_item_title">Item Title</string>
     <string name="hint_item_description">Description</string>
@@ -202,6 +204,9 @@
     <string name="report_found_for_lost_title">Report a found item</string>
     <string name="home_targeted_found_title">Someone found your item</string>
     <string name="home_targeted_found_subtitle">%1$s. Tap to review and claim it.</string>
+    <string name="home_targeted_found_subtitle_many">%1$d reports about your item. Tap to choose one.</string>
+    <string name="home_targeted_found_choose">Choose a report</string>
+    <string name="home_targeted_found_row">%1$s (%2$s)</string>
     <string name="label_reported_by">Reported by</string>
     <string name="label_date_found">Date Found</string>
     <string name="label_location">Location</string>
@@ -213,6 +218,8 @@
     <string name="report_history_title">Report History</string>
     <string name="settings_report_history">Report History</string>
     <string name="report_history_empty">You haven\'t made or claimed any reports yet.</string>
+    <string name="report_history_load_failed">Couldn\'t load your history. Open this screen again to retry.</string>
+    <string name="report_history_partly_loaded">Some of your history couldn\'t be loaded.</string>
     <string name="history_role_reported">You reported</string>
     <string name="history_role_claimed">You claimed</string>
     <string name="closure_owner_found">Owner found</string>
